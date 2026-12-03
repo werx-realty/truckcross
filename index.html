@@ -122,6 +122,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
 #nitro .face{position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3f8fee,#1b56aa 60%,#0e3a7a);border:3px solid #0b2f63;display:grid;place-items:center;text-align:center}
 #nitro .face span{font-size:clamp(16px,2.4vw,24px);-webkit-text-stroke:1.5px #0b2f63;paint-order:stroke fill;line-height:1}
 #nitro .face small{display:block;font-size:.7em;color:#ffd84a}
+#nitro .face small{font-size:.95em}
+#nitro .btl{display:block;margin:0 auto 2px;width:14px;height:26px;border-radius:7px 7px 4px 4px;background:linear-gradient(90deg,#1f4fc8,#5f95ff 45%,#1a3e9e);border:2px solid #0b2f63;box-shadow:inset 0 9px 0 -2px #ff7a2a,inset 0 13px 0 -2px #ff7a2a;position:relative}
+#nitro .btl:before{content:'';position:absolute;left:3px;top:-7px;width:4px;height:5px;background:#222;border-radius:2px}
+#nitro.empty{opacity:.45}
 #nitro.on .face{background:radial-gradient(circle at 40% 35%,#ffd2a0,#ff7a2a 55%,#b33c00)}
 #brake{width:84px;height:84px;display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#59606b,#2a2f37 65%,#16191e);border:3px solid #0b2f63;font-size:16px;-webkit-text-stroke:1px #0b2f63;paint-order:stroke fill}
 #brake.on{background:radial-gradient(circle at 40% 35%,#ffb4a0,#d83a1f 60%,#7a1200)}
@@ -148,13 +152,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
   <button id="camBtn" class="obtn chk">CAMERA</button>
   <div id="mapBox"><canvas id="map" width="440" height="312"></canvas><div id="lapTxt">LAP 1/3</div></div>
   <div id="center"><div id="lights" class="hide"><i></i><i></i><i></i><i></i><i></i></div><div id="big"></div><div id="msg"></div></div>
-  <div id="keyHint" class="hide">Arrows / WASD steer · Space = Nitro · S = Brake · C = Camera · drag screen = move camera · scroll = zoom · P = Pause</div>
+  <div id="keyHint" class="hide">Arrows / WASD steer · Space = Nitro bottle · S = Brake · C = Camera · drag screen = move camera · scroll = zoom · P = Pause</div>
 </div>
 
 <!-- Touch controls -->
 <div id="ctrl" class="hide">
   <div id="joy" class="cbtn" data-k="joy"><div class="ring"></div><div class="spk"></div><div class="hub"></div><div class="arr" id="joyArr"><b></b></div><div class="knob" id="knob"></div></div>
-  <div id="nitro" class="cbtn" data-k="nitro"><div class="meter" id="nMeter"></div><div class="face"><span>NITRO<small id="nPct">100%</small></span></div></div>
+  <div id="nitro" class="cbtn" data-k="nitro"><div class="meter" id="nMeter"></div><div class="face"><span><i class="btl"></i>NITRO<small id="nPct">x4</small></span></div></div>
   <div id="brake" class="cbtn" data-k="brake">BRAKE</div>
 </div>
 <div id="editBar" class="panel hide">
@@ -277,7 +281,7 @@ const TRACKS=[
  {name:'Whoop Hollow',theme:'desert',prize:1150,start:[-60,50],feat:['whoops','double','whoops','rhythm'],pts:[[-120,50],[120,50],[145,20],[120,-10],[40,-10],[15,-40],[-25,-52],[-120,-52],[-148,0]]},
  {name:'Grand Finale',theme:'indoor',seat:0x9b2230,prize:1500,start:[-60,75],feat:['double','triple','rhythm','whoops','triple','table'],pts:serp(6,30,-95,95,-143)},
 ];
-const W=13, GRAV=60, NRACERS=10;
+const W=13, GRAV=60, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
@@ -619,11 +623,11 @@ function startRace(){
   const row=Math.floor(k/2),s=-(8+row*7),lat=(k%2?3:-3);const i=((Math.round(s/T.ds))%T.N+T.N)%T.N;
   const x=T.cx[i]+T.nx[i]*lat,z=T.cz[i]+T.nz[i]*lat;const gh=ground(x,z,i);
   return{def,st:derive(def),mesh:m,blob,isPlayer:ti===settings.truck,x,z,y:gh,vx:0,vz:0,vy:0,heading:Math.atan2(T.tx[i],T.tz[i]),speed:0,onGround:true,lastG:gh,air:0,
-   idx:i,total:s/T.ds,lapsDone:0,finished:false,finishTime:0,nitro:100,nitroOn:false,pitch:0,roll:0,susp:0,steerVis:0,lat,
-   lapStart:0,bestLap:Infinity,ai:{lane:lat,laneT:lat,timer:Math.random()*2,skill:skill*(.96+Math.random()*.06),nitroT:0}};
+   idx:i,total:s/T.ds,lapsDone:0,finished:false,finishTime:0,nitro:0,bottles:4,nitroT:0,nitroPrev:false,nitroOn:false,pitch:0,roll:0,susp:0,steerVis:0,lat,
+   lapStart:0,bestLap:Infinity,ai:{lane:lat,laneT:lat,timer:Math.random()*2,skill:skill*(.96+Math.random()*.06),nitroT:0,cool:3+Math.random()*4}};
  });
  {const P=trucks.find(t=>t.isPlayer),all=TRUCKS.map(derive);P.st.max=Math.max(...all.map(a=>a.max));P.st.acc=Math.max(...all.map(a=>a.acc))}
- race={trucks,dust,player:trucks.find(t=>t.isPlayer),time:0,cd:3.6,laps:settings.laps,order:[],acc:0,endT:0,wrong:0,lastBeep:4};
+ race={pickups:[],pickT:4,trucks,dust,player:trucks.find(t=>t.isPlayer),time:0,cd:3.6,laps:settings.laps,order:[],acc:0,endT:0,wrong:0,lastBeep:4};
  cam.init=false;state='countdown';
  showScreen(null);$('#hud').classList.remove('hide');$('#ctrl').classList.remove('hide');$('#lights').classList.remove('hide');
  $('#keyHint').classList.toggle('hide',isTouch);
@@ -665,14 +669,15 @@ function aiInput(t,dt){
  let band=1;if(race.player&&!t.finished){const gap=(t.total-race.player.total)*T.ds;band=gap>60?.95:1}
  const target=Math.min(t.st.max*a.skill*band,vC);
  const inp={th:Math.atan2(tgx-t.x,tgz-t.z),throttle:t.speed<target?1:0,brake:t.speed>target+5?.6:0,nitro:false};
- if(a.nitroT>0){a.nitroT-=dt;inp.nitro=true}else if(km<.012&&t.nitro>60&&Math.random()<dt*.4)a.nitroT=1+Math.random();
+ a.cool-=dt;if(a.cool<=0&&km<.012&&t.bottles>0&&!t.nitroOn&&Math.random()<dt*.5){inp.nitro=true;a.cool=5+Math.random()*6}
  return inp;
 }
 function physicsStep(t,inp,dt){
  const st=t.st;let steer=inp.steer||0,brake=inp.brake||0,thr=inp.throttle||0;
  if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);steer=clamp(diff*2.4,-1,1);if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
- if(inp.nitro&&t.nitro>1){if(!t.nitroOn&&t.nitro>8){t.speed=Math.max(t.speed,0)+16;t.vx+=Math.sin(t.heading)*16;t.vz+=Math.cos(t.heading)*16;t.boostT=.5}t.nitroOn=true;t.nitro=Math.max(0,t.nitro-st.burn*dt)}
- else{t.nitroOn=false;t.nitro=Math.min(100,t.nitro+st.refill*dt+(t.onGround?0:10*dt))}
+ const press=!!inp.nitro&&!t.nitroPrev;t.nitroPrev=!!inp.nitro;
+ if(press&&t.bottles>0&&t.nitroT<=0){t.bottles--;t.nitroT=NITRO_TIME;t.speed=Math.max(t.speed,0)+16;t.vx+=Math.sin(t.heading)*16;t.vz+=Math.cos(t.heading)*16;t.boostT=.5;if(t.isPlayer)Snd.beep(220,.25,.06)}
+ t.nitroT=Math.max(0,t.nitroT-dt);t.nitroOn=t.nitroT>0;t.nitro=t.nitroT/NITRO_TIME*100;
  t.boostT=Math.max(0,(t.boostT||0)-dt);
  const max=st.max*(t.nitroOn?1.5:1),g=t.onGround;
  const sf=clamp(Math.abs(t.speed)/9,0,1)*(1-.3*clamp(t.speed/st.max,0,1));
@@ -713,6 +718,35 @@ function checkLap(t){const lp=Math.floor(t.total/T.N);
   else if(t.isPlayer){flash(lp===race.laps-1?'FINAL LAP!':'LAP '+(lp+1));Snd.beep(660,.15)}}}
 let flashT=0;function flash(s){$('#msg').textContent=s;flashT=1.6}
 function standings(){return race.trucks.slice().sort((a,b)=>{if(a.finished&&b.finished)return a.finishTime-b.finishTime;if(a.finished)return-1;if(b.finished)return 1;return b.total-a.total})}
+
+/* ---------- nitro bottle pickups ---------- */
+let BOTTLE=null;
+function bottleMeshes(){if(BOTTLE)return BOTTLE;
+ const[c,x]=cvs(256,128);x.fillStyle='#ff6a13';x.fillRect(0,0,256,128);x.fillStyle='#fff';x.fillRect(0,8,256,6);x.fillRect(0,114,256,6);
+ x.font='bold 60px Impact, Arial Black, sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=6;x.strokeStyle='#c8102e';x.strokeText('NITRO',128,66);x.fillStyle='#fff';x.fillText('NITRO',128,66);
+ const lab=new THREE.CanvasTexture(c);lab.wrapS=THREE.RepeatWrapping;lab.repeat.set(2,1);
+ BOTTLE={blue:new THREE.MeshStandardMaterial({color:0x1d4fd8,metalness:.75,roughness:.22,emissive:0x0a2a80,emissiveIntensity:.35}),
+  lab:new THREE.MeshStandardMaterial({map:lab,roughness:.5}),knob:new THREE.MeshStandardMaterial({color:0x15171b,roughness:.6}),
+  glow:new THREE.MeshBasicMaterial({color:0x4fa0ff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}),
+  body:new THREE.CylinderGeometry(.42,.42,1.3,20),top:new THREE.SphereGeometry(.42,20,10,0,Math.PI*2,0,Math.PI/2),
+  band:new THREE.CylinderGeometry(.435,.435,.62,20,1,true),neck:new THREE.CylinderGeometry(.1,.12,.3,10),valve:new THREE.CylinderGeometry(.26,.26,.12,8),ring:new THREE.TorusGeometry(1.15,.09,8,32)};return BOTTLE}
+function makeBottle(){const B=bottleMeshes(),g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ const m=(geo,mat,y)=>{const o=new THREE.Mesh(geo,mat);o.position.y=y;b.add(o);return o};
+ m(B.body,B.blue,0);m(B.top,B.blue,.65);m(B.band,B.lab,-.05);m(B.neck,MAT.chrome,1.15);m(B.valve,B.knob,1.33);
+ const r=new THREE.Mesh(B.ring,B.glow);r.rotation.x=Math.PI/2;r.position.y=-1.05;g.add(r);b.scale.setScalar(1.8);r.scale.setScalar(1.3);return{g,b,r}}
+function spawnPickup(){const N=T.N,p=race.player;let i=-1;
+ for(let k=0;k<12;k++){const c=((p.idx+Math.round((70+Math.random()*260)/T.ds))%N+N)%N;if(T.h[c]<.3&&race.pickups.every(q=>Math.abs(q.i-c)>25)){i=c;break}}
+ if(i<0)return;const lat=(Math.random()*2-1)*(W/2-2.6),x=T.cx[i]+T.nx[i]*lat,z=T.cz[i]+T.nz[i]*lat,y=ground(x,z,i)+1.8;
+ const mb=makeBottle();mb.g.position.set(x,y,z);scene.add(mb.g);race.pickups.push({i,x,y,z,mb,life:30,pop:0})}
+function updatePickups(dt){if(state!=='race'&&state!=='finished')return;
+ race.pickT-=dt;if(race.pickT<=0){race.pickT=3+Math.random()*4;if(race.pickups.length<5)spawnPickup()}
+ const now=performance.now()*.001;
+ for(let k=race.pickups.length-1;k>=0;k--){const q=race.pickups[k];q.life-=dt;q.pop=Math.min(1,q.pop+dt*3);
+  q.mb.b.rotation.y=now*2.2;q.mb.b.position.y=Math.sin(now*3+q.i)*.25;q.mb.g.scale.setScalar(q.pop*(q.life<3?q.life/3:1));q.mb.r.material.opacity=.35+.25*Math.sin(now*6);
+  let got=null;for(const t of race.trucks){const dx=t.x-q.x,dz=t.z-q.z;if(dx*dx+dz*dz<7.3&&Math.abs(t.y+1-q.y)<3){got=t;break}}
+  if(got||q.life<=0){scene.remove(q.mb.g);race.pickups.splice(k,1);
+   if(got){got.bottles=Math.min(MAX_BOTTLES,got.bottles+1);for(let n=0;n<10;n++)race.dust.spawn(q.x,q.y,q.z,(Math.random()-.5)*10,Math.random()*6,(Math.random()-.5)*10,1.4,.6);
+    if(got.isPlayer){flash('+1 NITRO');Snd.beep(990,.12);setTimeout(()=>Snd.beep(1320,.15),110)}}}}}
 
 /* ---------- visuals per truck ---------- */
 function updateTruckVis(t,dt){
@@ -800,7 +834,7 @@ function updateHUD(){
  if(pn!==hudPos){hudPos=pn;const o=ord(pn);$('#posN').innerHTML=pn+'<sup>'+o.slice(String(pn).length)+'</sup>'}
  $('#tRace').textContent=fmt(race.time);$('#tLap').textContent=fmt(state==='countdown'?0:race.time-p.lapStart);$('#tBest').textContent=fmt(p.bestLap);
  $('#lapTxt').textContent='LAP '+Math.min(race.laps,Math.max(1,p.lapsDone+1))+'/'+race.laps;
- const n=Math.round(p.nitro);$('#nMeter').style.setProperty('--n',n+'%');$('#nPct').textContent=n+'%';$('#nitro').classList.toggle('on',p.nitroOn);
+ $('#nMeter').style.setProperty('--n',(p.nitroOn?Math.round(p.nitro):100)+'%');$('#nPct').textContent='x'+p.bottles;$('#nitro').classList.toggle('empty',p.bottles===0&&!p.nitroOn);$('#nitro').classList.toggle('on',p.nitroOn);
  // minimap
  const w=mapC.width,h=mapC.height;mctx.clearRect(0,0,w,h);if(!mapPath){mapXf=drawTrack(mctx,T,w,h,18,22);mapPath=mctx.getImageData(0,0,w,h)}else mctx.putImageData(mapPath,0,0);
  for(const t of race.trucks){if(t.isPlayer)continue;mctx.beginPath();mctx.arc(t.x*mapXf.s+mapXf.ox,t.z*mapXf.s+mapXf.oz,8,0,7);mctx.fillStyle='#'+new THREE.Color(t.def.color).getHexString();mctx.fill();mctx.lineWidth=3;mctx.strokeStyle='#0b2f63';mctx.stroke()}
@@ -831,7 +865,7 @@ function updateRace(dt){
   if(state==='finished'){race.endT+=dt;if(race.endT>3)showResults()}
  }
  for(const t of race.trucks)updateTruckVis(t,dt);
- race.dust.update(dt);updateCamera(dt);updateHUD();
+ updatePickups(dt);race.dust.update(dt);updateCamera(dt);updateHUD();
  Snd.engine(race.player.speed,state==='race'||state==='countdown'||state==='finished',race.player.nitroOn);
 }
 
@@ -912,7 +946,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else if(race&&(state==='paused'||state==='results'||editing)){renderer.render(scene,camera)}
  else renderGarage(dt)}
 makeTextures();initGeo();initMat();initTruckGeo();buildGarage();
-$('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left) · Drag the screen to move the camera':'Arrows / WASD to steer · Space = Nitro · or use the mouse on the on-screen wheel';
+$('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left) · Drag the screen to move the camera':'Arrows / WASD to steer · Space = Nitro bottle · or use the mouse on the on-screen wheel';
 onResize();goMenu();requestAnimationFrame(frame);
 window.__dbg={get race(){return race},get state(){return state},startRace,settings,TD};
 </script>
