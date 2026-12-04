@@ -309,6 +309,7 @@ html,body{font-family:'Exo 2','Arial Black',Impact,sans-serif;font-style:italic;
   <div class="row">AUTO GAS<div class="seg" data-s="autoGas"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="row">STEERING<div class="seg" data-s="steer"><button data-v="wheel">POINT WHEEL</button><button data-v="lr">LEFT / RIGHT</button></div></div>
   <div class="row">HANDLING<div class="seg" data-s="grip"><button data-v="loose">LOOSE</button><button data-v="normal">NORMAL</button><button data-v="tight">TIGHT</button><button data-v="rails">ON RAILS</button></div></div>
+  <div class="row" style="flex-wrap:wrap">STEERING SENSITIVITY<div class="grange" style="flex:1 1 260px;margin:0"><span>EASY</span><input type="range" id="sensR" min="0.25" max="1.5" step="0.05"><span>SHARP</span><b id="sensV" style="min-width:44px;text-align:right">60%</b></div></div>
   <div class="row">STEERING SPEED<div class="seg" data-s="steerSpd"><button data-v="slow">SLOW</button><button data-v="medium">MEDIUM</button><button data-v="fast">FAST</button></div></div>
   <div class="row">SOUND<div class="seg" data-s="sound"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="row">QUALITY<div class="seg" data-s="quality"><button data-v="low">FAST</button><button data-v="high">PRETTY</button></div></div>
@@ -399,13 +400,14 @@ const TRACKS=[
  {name:'Heart Break',theme:'indoor',seat:0xd8262b,prize:1250,pts:[[0,-95],[90,-12],[122,38],[100,82],[50,92],[0,55],[-50,92],[-100,82],[-122,38],[-90,-12]].reverse()},
  {name:'Snake Pit',theme:'desert',prize:1400,pts:serp(4,40,-70,80,-125).map(([x,y])=>[y,x]).reverse()},
 ];
+const sensK=()=>+(settings.sens??.6);
 const HANDLING={loose:{grip:.7},normal:{grip:1},tight:{grip:1.7},rails:{grip:3}};
 const STEERSPD={slow:{turn:.8,gain:1.4,smooth:6},medium:{turn:1,gain:1.8,smooth:10},fast:{turn:1.25,gain:2.4,smooth:16}};
 const W=15, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
-const settings=Object.assign({diff:'normal',autoGas:'1',steer:'wheel',sound:'1',quality:'high',laps:3,camMode:0,cams:JSON.parse(JSON.stringify(DEF_CAMS)),truck:4,track:0,grip:'tight',steerSpd:'medium'},store.get('settings',{}));
+const settings=Object.assign({diff:'normal',autoGas:'1',steer:'wheel',sound:'1',quality:'high',laps:3,camMode:0,cams:JSON.parse(JSON.stringify(DEF_CAMS)),truck:4,track:0,grip:'tight',steerSpd:'medium',sens:.6},store.get('settings',{}));
 settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));settings.camMode=0;
 const saveSettings=()=>store.set('settings',settings);
 let cash=store.get('cash',3000);
@@ -809,9 +811,9 @@ function playerInput(t){
   if(settings.steer==='wheel'&&settings.camMode!==1){
    const y=cam.yaw,fx=Math.sin(y),fz=Math.cos(y),rx=-Math.cos(y),rz=Math.sin(y);
    const dx=fx*joy.y+rx*joy.x,dz=fz*joy.y+rz*joy.x;inp.th=Math.atan2(dx,dz);
-  }else{inp.steer=clamp(-joy.x*1.3,-1,1);if(joy.y<-.6)inp.brake=Math.max(inp.brake,.8)}
+  }else{{const jx=-joy.x;inp.steer=clamp(Math.sign(jx)*Math.pow(Math.abs(jx),1.6-sensK()*.6)*sensK()*1.3,-1,1)}if(joy.y<-.6)inp.brake=Math.max(inp.brake,.8)}
   if(settings.autoGas!=='1')inp.throttle=clamp(mag,0,1);
- }else if(ks)inp.steer=ks;
+ }else if(ks)inp.steer=ks*clamp(.4+sensK()*.6,0,1.3);
  return inp;
 }
 function aiInput(t,dt){
@@ -833,7 +835,7 @@ function aiInput(t,dt){
 function physicsStep(t,inp,dt){
  const st=t.st;let steer=inp.steer||0,brake=inp.brake||0,thr=inp.throttle||0;
  const H=t.isPlayer?HANDLING[settings.grip]||HANDLING.normal:HANDLING.normal,S=t.isPlayer?STEERSPD[settings.steerSpd]||STEERSPD.medium:STEERSPD.medium;
- if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);steer=clamp(diff*(t.isPlayer?S.gain:2.4),-1,1);if(t.isPlayer&&Math.abs(diff)<.06)steer=0;if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
+ if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);steer=clamp(diff*(t.isPlayer?S.gain*sensK():2.4),-1,1);if(t.isPlayer&&Math.abs(diff)<.06)steer=0;if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
  const press=!!inp.nitro&&!t.nitroPrev;t.nitroPrev=!!inp.nitro;
  const nm=t.nitroMul||1;if(press&&t.bottles>0&&t.nitroT<=0){t.bottles--;t.nitroT=NITRO_TIME*nm;t.speed=Math.max(t.speed,0)+16*nm;t.vx+=Math.sin(t.heading)*16*nm;t.vz+=Math.cos(t.heading)*16*nm;t.boostT=.5;if(t.isPlayer)Snd.beep(220,.25,.06)}
  t.nitroT=Math.max(0,t.nitroT-dt);t.nitroOn=t.nitroT>0;t.nitro=t.nitroT/(NITRO_TIME*nm)*100;
@@ -841,7 +843,7 @@ function physicsStep(t,inp,dt){
  const max=st.max*(t.nitroOn?1.5:1),g=t.onGround;
  const sf=clamp(Math.abs(t.speed)/9,0,1)*(1-.3*clamp(t.speed/st.max,0,1));
  if(t.isPlayer){t.steerSm=lerp(t.steerSm||0,steer,clamp(dt*S.smooth,0,1));steer=t.steerSm}
- t.heading+=steer*st.turn*S.turn*sf*dt*(g?1:.45)*(t.speed<0?-1:1);t.steerVis=steer;
+ t.heading+=steer*st.turn*S.turn*(t.isPlayer?.55+.45*sensK():1)*sf*dt*(g?1:.45)*(t.speed<0?-1:1);t.steerVis=steer;
  if(g){
   if(brake>0){if(t.speed>.5)t.speed-=brake*50*dt;else t.speed=Math.max(-9,t.speed-brake*14*dt)}
   else if(thr>0){if(t.speed<0)t.speed+=thr*35*dt;else t.speed+=thr*st.acc*(t.nitroOn?3.2:1)*Math.max(0,1-t.speed/max)*dt}
@@ -1250,9 +1252,10 @@ let loading=false;
 function goRace(){if(loading)return;loading=true;$('#trGo').textContent='LOADING...';preloadTrucks().then(()=>{try{mapPath=null;startRace()}finally{loading=false;$('#trGo').textContent='RACE!'}})}
 $('#trGo').onclick=goRace;
 let setFrom='title';
-function openSettings(from){setFrom=from;$$('#settings .seg[data-s]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(settings[sg.dataset.s])===b.dataset.v)));showScreen('settings')}
+function openSettings(from){setFrom=from;$('#sensR').value=settings.sens;$('#sensV').textContent=Math.round(settings.sens*100)+'%';$$('#settings .seg[data-s]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(settings[sg.dataset.s])===b.dataset.v)));showScreen('settings')}
 $$('#settings .seg[data-s] button').forEach(b=>b.onclick=()=>{const k=b.parentElement.dataset.s;settings[k]=b.dataset.v;saveSettings();openSettings(setFrom);if(k==='quality'){setPR();onResize()}});
 
+$('#sensR').oninput=e=>{settings.sens=+e.target.value;$('#sensV').textContent=Math.round(settings.sens*100)+'%';saveSettings()};
 $('#setDone').onclick=()=>showScreen(setFrom);
 let prevState='race';
 function pauseGame(){if(state!=='race'&&state!=='countdown')return;prevState=state;state='paused';Snd.engine(0,false);showScreen('pause')}
