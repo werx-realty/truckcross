@@ -357,7 +357,7 @@ const TRUCKS=[
  {name:'Orange Crusher',num:33,color:0xff8a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/tonka_off_road_trophy_truck.glb'},
  {name:'Slash RC',num:99,color:0xff5a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/traxxas_slash_rc_truck.glb'}
 ];
-const derive=d=>({max:38.7+d.spd*1.3,acc:19+d.acc*1.9,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
+const derive=d=>({max:45+d.spd*1.3,acc:25+d.acc*1.9,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
 const MAXLV=10,lvOf=u=>({spd:1+u.spd,acc:1+u.acc,hdl:1+u.hdl,nit:1+u.nit});
 const trackTier=tr=>clamp(1.5+(tr.prize-800)/700*6,1,9);
 function serp(n,sp,xl,xr,rx){const p=[],y0=(n-1)*sp/2;for(let r=0;r<n;r++){const y=y0-r*sp;
@@ -548,12 +548,12 @@ const GLBC={};
 function loadGLB(url){if(GLBC[url])return GLBC[url];GLBC[url]=new Promise((res,rej)=>{new THREE.GLTFLoader().load(url,gl=>{
  const inner=gl.scene;inner.traverse(o=>{if(o.isMesh){const mm=Array.isArray(o.material)?o.material:[o.material];mm.forEach(mt=>{if(mt.map)mt.map.encoding=THREE.LinearEncoding;mt.roughness=.42;mt.metalness=.18;mt.userData.shared=true;mt.needsUpdate=true})}});
  const w=new THREE.Group();w.add(inner);inner.rotation.y=Math.PI/2;           // models face -X, game trucks face +Z
- let b=new THREE.Box3().setFromObject(w);const sz=b.getSize(new THREE.Vector3()),k=5.6/sz.z;inner.scale.multiplyScalar(k);
+ let b=new THREE.Box3().setFromObject(w);const sz=b.getSize(new THREE.Vector3()),k=6.5/sz.z;inner.scale.multiplyScalar(k);
  b=new THREE.Box3().setFromObject(w);const c=b.getCenter(new THREE.Vector3());inner.position.x-=c.x;inner.position.z-=c.z;inner.position.y-=b.min.y;
  w.userData.ready=true;res(w)},undefined,e=>{delete GLBC[url];rej(e)})});return GLBC[url]}
 function makeGLBTruck(def){
  const g=new THREE.Group(),ch=new THREE.Group();g.add(ch);g.rotation.order='YXZ';
- const flame=new THREE.Mesh(GEO.flame,MAT.flame);flame.position.set(.55,1.0,-2.85);flame.visible=false;ch.add(flame);const flame2=flame.clone();flame2.position.x=-.55;ch.add(flame2);
+ const flame=new THREE.Mesh(GEO.flame,MAT.flame);flame.position.set(.6,1.1,-3.3);flame.visible=false;ch.add(flame);const flame2=flame.clone();flame2.position.x=-.55;ch.add(flame2);
  const sf=STIFF[def.stiff]||STIFF.medium;ch.position.y=def.ride||0;
  const m={g,ch,wheels:[],flames:[flame,flame2],ride:def.ride||0,bounceK:sf.bounce,suspK:sf.susp};
  m.ready=loadGLB(def.glb).then(src=>{ch.add(src.clone(true));return m}).catch(()=>m);
@@ -851,7 +851,7 @@ function physicsStep(t,inp,dt){
 }
 function collide(){const ts=race.trucks;
  for(let a=0;a<ts.length;a++)for(let b=a+1;b<ts.length;b++){const A=ts[a],B=ts[b];const dx=B.x-A.x,dz=B.z-A.z,d2=dx*dx+dz*dz;
-  if(d2<10.2&&Math.abs(A.y-B.y)<2.2){const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,p=(3.2-d)*.5;A.x-=nx*p;A.z-=nz*p;B.x+=nx*p;B.z+=nz*p;
+  if(d2<12.9&&Math.abs(A.y-B.y)<2.2){const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,p=(3.6-d)*.5;A.x-=nx*p;A.z-=nz*p;B.x+=nx*p;B.z+=nz*p;
    const rv=(B.vx-A.vx)*nx+(B.vz-A.vz)*nz;if(rv<0){const j=rv*.5;A.vx+=nx*j;A.vz+=nz*j;B.vx-=nx*j;B.vz-=nz*j}}}}
 function checkLap(t){const lp=Math.floor(t.total/T.N);
  if(lp>t.lapsDone&&lp>=1){const lt=race.time-t.lapStart;t.bestLap=Math.min(t.bestLap,lt);t.lapStart=race.time;t.lapsDone=lp;
