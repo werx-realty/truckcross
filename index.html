@@ -896,14 +896,17 @@ function updateTruckVis(t,dt){
  let tp,tr;
  if(t.onGround){const ga=ground(t.x+fx*1.6,t.z+fz*1.6,t.idx),gb=ground(t.x-fx*1.6,t.z-fz*1.6,t.idx);tp=Math.atan2(ga-gb,3.2);
   const gl=ground(t.x+fz*1.2,t.z-fx*1.2,t.idx),gr=ground(t.x-fz*1.2,t.z+fx*1.2,t.idx);tr=Math.atan2(gl-gr,2.4)+t.steerVis*.05*clamp(t.speed/30,0,1);
-  t.pitch=lerp(t.pitch,tp,clamp(dt*14,0,1));t.roll=lerp(t.roll,tr,clamp(dt*10,0,1))}
+  t.pitch=lerp(t.pitch,tp,clamp(dt*7,0,1));t.roll=lerp(t.roll,clamp(tr,-.25,.25),clamp(dt*5,0,1))}
  else{tp=Math.atan2(t.vy,Math.max(10,Math.abs(t.speed)))*.6;t.pitch=lerp(t.pitch,tp,clamp(dt*2.5,0,1));t.roll=lerp(t.roll,0,clamp(dt*2,0,1))}
- m.g.position.set(t.x,t.y,t.z);m.g.rotation.set(-t.pitch,t.heading,t.roll,'YXZ');
- t.susp=Math.max(0,t.susp-dt*3);const bounce=Math.sin(performance.now()*.03+t.def.num)*.03*clamp(t.speed/30,0,1)*(t.onGround?1:0);
+ const a=race&&(state==='race'||state==='finished')&&t.px!==undefined?clamp(race.acc/STEP,0,1):1;
+ t.rx=t.px===undefined?t.x:lerp(t.px,t.x,a);t.ry=t.py===undefined?t.y:lerp(t.py,t.y,a);t.rz=t.pz===undefined?t.z:lerp(t.pz,t.z,a);const rh=t.ph===undefined?t.heading:t.ph+wrapA(t.heading-t.ph)*a;
+ t.vh=t.vh===undefined?rh:t.vh+wrapA(rh-t.vh)*clamp(dt*20,0,1);
+ m.g.position.set(t.rx,t.ry,t.rz);m.g.rotation.set(-t.pitch,t.vh,t.roll,'YXZ');
+ t.susp=Math.max(0,t.susp-dt*3);const bounce=0;
  m.ch.position.y=(m.ride||0)-t.susp*.35*(m.suspK||1)+bounce*(m.bounceK||1);
  const spin=t.speed*dt/.66;for(const w of m.wheels){w.s.rotation.x+=spin;w.g.rotation.y=w.front?t.steerVis*.45:0;w.g.position.y=lerp(w.g.position.y,t.onGround?w.by:w.by-.22,clamp(dt*8,0,1))}
  for(const f of m.flames){f.visible=t.nitroOn;if(t.nitroOn)f.scale.set(1.3,1.3,(t.boostT>0?1.6:.8)+Math.random()*.7)}
- const gh=t.lastG,hgt=Math.max(0,t.y-gh);t.blob.position.set(t.x,gh+.08,t.z);t.blob.rotation.z=-t.heading;const s=1/(1+hgt*.12);t.blob.scale.set(4.2*s,6*s,1);t.blob.material.opacity=s;
+ const gh=t.lastG,hgt=Math.max(0,t.y-gh);t.blob.position.set(t.rx,gh+.08,t.rz);t.blob.rotation.z=-t.heading;const s=1/(1+hgt*.12);t.blob.scale.set(4.2*s,6*s,1);t.blob.material.opacity=s;
  // dust
  if(t.onGround&&Math.abs(t.speed)>8){const rate=(settings.quality==='high'?1:.5)*clamp(Math.abs(t.speed)/30,0,1.4);
   if(Math.random()<rate){const side=Math.random()<.5?1:-1;const bx=t.x-fx*1.9+fz*side*1.1,bz=t.z-fz*1.9-fx*side*1.1;
@@ -914,11 +917,13 @@ function updateTruckVis(t,dt){
 const cam={yaw:Math.PI,init:false,pos:new THREE.Vector3(),look:new THREE.Vector3()};
 function cycleCam(){settings.camMode=(settings.camMode+1)%3;saveSettings();flash(['OVERHEAD CAM','CHASE CAM','STADIUM CAM'][settings.camMode])}
 function updateCamera(dt){
- const p=race.player,mode=settings.camMode,cs=settings.cams[mode];let yaw,dist,tg=new THREE.Vector3(p.x+p.vx*.3,p.y+1,p.z+p.vz*.3);
+ const p=race.player,mode=settings.camMode,cs=settings.cams[mode];cam.la=cam.la||{x:0,z:0};const kk=clamp(dt*2.5,0,1);cam.la.x=lerp(cam.la.x,p.vx*.3,kk);cam.la.z=lerp(cam.la.z,p.vz*.3,kk);
+ const px=p.rx!==undefined?p.rx:p.x,pz=p.rz!==undefined?p.rz:p.z,py=p.ry!==undefined?p.ry:p.y;cam.cy=cam.cy===undefined?py:lerp(cam.cy,py,clamp(dt*3,0,1));
+ let yaw,dist,tg=new THREE.Vector3(px+cam.la.x,cam.cy+1,pz+cam.la.z);
  if(mode===0){yaw=cs.yaw;dist=36*cs.zoom}
  else if(mode===1){yaw=p.heading+cs.yaw;dist=15*cs.zoom;tg.set(p.x+Math.sin(p.heading)*5,p.y+1.5,p.z+Math.cos(p.heading)*5)}
  else{yaw=cs.yaw;dist=95*cs.zoom;tg.set(lerp(T.mx,p.x,.55),0,lerp(T.mz,p.z,.55))}
- const k=cam.init?clamp(dt*(mode===1?4:6),0,1):1;
+ const k=cam.init?clamp(dt*(mode===1?4:9),0,1):1;
  cam.yaw=cam.init?cam.yaw+wrapA(yaw-cam.yaw)*k:yaw;
  const fx=Math.sin(cam.yaw),fz=Math.cos(cam.yaw),ct=Math.cos(cs.tilt),stt=Math.sin(cs.tilt);
  const des=new THREE.Vector3(tg.x-fx*dist*ct,tg.y+dist*stt,tg.z-fz*dist*ct);
@@ -997,6 +1002,7 @@ function updateRace(dt){
  if(state==='race'||state==='finished'){
   race.time+=dt;race.acc+=dt;let n=0;
   while(race.acc>=STEP&&n<8){race.acc-=STEP;n++;
+   for(const t of race.trucks){t.px=t.x;t.py=t.y;t.pz=t.z;t.ph=t.heading}
    for(const t of race.trucks){const inp=(t.isPlayer&&!t.finished)?playerInput(t):aiInput(t,STEP);physicsStep(t,inp,STEP)}
    collide();for(const t of race.trucks)checkLap(t)}
   if(race.acc>STEP*8)race.acc=0;
