@@ -193,7 +193,8 @@ html,body{font-family:'Exo 2','Arial Black',Impact,sans-serif;font-style:italic;
 /* select header */
 #select .top{padding-top:22px!important}
 #select .head{margin:-46px 0 8px!important;align-items:center}
-#select .head .ttl{font-size:clamp(34px,6.6vw,70px)!important;background:linear-gradient(180deg,#ffffff 0%,#c9ced6 45%,#6f7682 52%,#e6e9ee 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none!important;filter:drop-shadow(0 3px 0 #1a1d22) drop-shadow(0 6px 10px rgba(0,0,0,.7))}
+#select .head>span{white-space:nowrap}#select .head{gap:10px}#tName{font-size:clamp(15px,2.4vw,26px)!important}
+#select .head .ttl{font-size:clamp(26px,5vw,60px)!important;background:linear-gradient(180deg,#ffffff 0%,#c9ced6 45%,#6f7682 52%,#e6e9ee 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none!important;filter:drop-shadow(0 3px 0 #1a1d22) drop-shadow(0 6px 10px rgba(0,0,0,.7))}
 #tName{background:linear-gradient(180deg,#ff3b3b,#b30d14);clip-path:polygon(0 0,100% 0,92% 100%,0 100%);padding:4px 26px 4px 14px;-webkit-text-stroke:0!important;color:#fff;text-shadow:0 2px 0 #4a0004;border-top:2px solid #ff8a8a}
 #tNum{-webkit-text-stroke:0!important;color:#fff;text-shadow:0 2px 0 #000;font-size:clamp(22px,3.4vw,38px)!important}
 .arrow{border:3px solid #9aa1ac!important;border-radius:10px!important;background:linear-gradient(135deg,#5c7bb0,#1c2a48 50%,#3a5486)!important;box-shadow:inset 0 0 0 2px #0a0b0e,0 0 0 2px #050607,0 6px 14px rgba(0,0,0,.6)!important}
@@ -1089,8 +1090,8 @@ document.addEventListener('pointerup',()=>{gDrag=null});
 
 /* ================= GARAGE (menus) ================= */
 let garage=null;
-function brickTex(){const[c,x]=cvs(512,512);x.fillStyle='#1a1b1e';x.fillRect(0,0,512,512);
- for(let r=0;r<16;r++)for(let k=0;k<9;k++){const o=(r%2)*32,v=26+Math.random()*16;x.fillStyle=`rgb(${v},${v+1},${v+4})`;x.fillRect(k*64-o+3,r*32+3,58,26);
+function brickTex(){const[c,x]=cvs(512,512);x.fillStyle='#2c2e33';x.fillRect(0,0,512,512);
+ for(let r=0;r<16;r++)for(let k=0;k<9;k++){const o=(r%2)*32,v=58+Math.random()*28;x.fillStyle=`rgb(${v},${v+1},${v+4})`;x.fillRect(k*64-o+3,r*32+3,58,26);
   x.fillStyle=`rgba(255,255,255,${Math.random()*.05})`;x.fillRect(k*64-o+3,r*32+3,58,3)}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 function plateTex(){const[c,x]=cvs(256,256);const g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,'#3a3e45');g.addColorStop(.5,'#22252a');g.addColorStop(1,'#3a3e45');x.fillStyle=g;x.fillRect(0,0,256,256);
@@ -1099,11 +1100,11 @@ function plateTex(){const[c,x]=cvs(256,256);const g=x.createLinearGradient(0,0,2
 function glowTex(col){const[c,x]=cvs(128,128);const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 function ringGlowTex(){const[c,x]=cvs(256,256);const g=x.createRadialGradient(128,128,70,128,128,128);g.addColorStop(0,'rgba(255,20,30,0)');g.addColorStop(.72,'rgba(255,30,40,.95)');g.addColorStop(1,'rgba(255,20,30,0)');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)}
 function buildGarage(){
- const s=new THREE.Scene();s.background=new THREE.Color(0x07080a);s.fog=new THREE.Fog(0x07080a,30,64);
- s.add(new THREE.HemisphereLight(0xd8e2ff,0x1a1b1f,.55));
- const key=new THREE.SpotLight(0xffffff,1.3,60,.55,.5);key.position.set(2,16,10);key.target.position.set(0,0,0);s.add(key,key.target);
+ const s=new THREE.Scene();s.background=new THREE.Color(0x15171b);s.fog=new THREE.Fog(0x15171b,40,80);
+ s.add(new THREE.HemisphereLight(0xeef3ff,0x3a3d44,1.15));const amb=new THREE.AmbientLight(0xffffff,.25);s.add(amb);
+ const key=new THREE.SpotLight(0xffffff,2.4,70,.7,.45);key.position.set(2,16,10);key.target.position.set(0,0,0);s.add(key,key.target);
  const rimL=new THREE.PointLight(0xff2030,1.4,26);rimL.position.set(-7,3,-6);s.add(rimL);const rimR=rimL.clone();rimR.position.x=7;s.add(rimR);
- const blue=new THREE.PointLight(0x4a7dff,.8,30);blue.position.set(0,6,8);s.add(blue);
+ const fr=new THREE.DirectionalLight(0xffffff,.9);fr.position.set(0,8,14);s.add(fr);const blue=new THREE.PointLight(0x4a7dff,1.1,34);blue.position.set(0,6,8);s.add(blue);
  const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.35},o));
  const E=c=>new THREE.MeshBasicMaterial({color:c});
  const add=(o,p=s)=>{p.add(o);return o};
@@ -1117,13 +1118,13 @@ function buildGarage(){
  box(56,18,.6,wallMat(9,3),0,9,-16);box(.6,18,40,wallMat(7,3),-24,9,0);box(.6,18,40,wallMat(7,3),24,9,0);
  // floor: polished dark concrete, see-through so the mirrored copies read as reflections
  const ft=TEX.floor.clone();ft.needsUpdate=true;ft.repeat.set(14,10);
- const fl=new THREE.Mesh(new THREE.PlaneGeometry(56,44),new THREE.MeshStandardMaterial({color:0x34373d,map:ft,roughness:.12,metalness:.55,transparent:true,opacity:.74}));
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(56,44),new THREE.MeshStandardMaterial({color:0x6a6f78,map:ft,roughness:.15,metalness:.35,transparent:true,opacity:.76}));
  fl.rotation.x=-Math.PI/2;fl.position.set(0,0,2);fl.renderOrder=1;s.add(fl);
  const under=new THREE.Mesh(new THREE.PlaneGeometry(56,44),E(0x050506));under.rotation.x=-Math.PI/2;under.position.set(0,-9,2);s.add(under);
  // red neon floor lines radiating from the turntable
  for(const a of[-2.35,-.8,.8,2.35,Math.PI-.35,Math.PI+.35]){const l=new THREE.Mesh(GEO.plane,red);l.scale.set(.14,16,1);l.rotation.set(-Math.PI/2,0,a);l.position.set(Math.sin(a)*13,.02,Math.cos(a)*13);s.add(l)}
  // ceiling + fluorescent fixtures + red beams
- box(56,.5,44,M(0x0c0d10),0,15,2);
+ box(56,.5,44,M(0x1a1c20),0,15,2);
  for(let i=0;i<5;i++)for(const x of[-16,-6,6,16]){const z=-12+i*6;box(.5,.18,3.6,M(0x2a2d33),x,13.4,z);box(.2,.08,3.4,strip,x,13.28,z);const g=new THREE.Mesh(GEO.plane,glowW);g.scale.set(3,6,1);g.rotation.x=Math.PI/2;g.position.set(x,13.2,z);s.add(g)}
  for(const x of[-11,11]){const b=box(56,.6,.6,red,0,12.6,-8+(x>0?10:0));}
  // back wall details: red neon pillars, logo sign, screens, door, tool chests, tire racks
