@@ -12,6 +12,7 @@
 <meta property="og:description" content="Race 10 trophy trucks on stadium supercross tracks. Jumps, nitro, touch steering.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action:none;overscroll-behavior:none;
@@ -283,7 +284,7 @@ html,body{font-family:'Exo 2','Arial Black',Impact,sans-serif;font-style:italic;
 <div id="garage" class="screen hide">
   <div id="gname" class="ttl"></div>
   <div class="gpanel panel">
-    <div class="gtabs"><button data-t="paint">PAINT</button><button data-t="wheels">WHEELS</button><button data-t="stickers">STICKERS</button><button data-t="susp">SUSPENSION</button><button data-t="up">UPGRADES</button></div>
+    <div class="gtabs"><button data-t="paint" class="hide">PAINT</button><button data-t="wheels" class="hide">WHEELS</button><button data-t="stickers" class="hide">STICKERS</button><button data-t="susp">SUSPENSION</button><button data-t="up">UPGRADES</button></div>
     <div class="gbody gscroll" id="gbody"></div>
   </div>
   <div class="botbar"><button class="obtn chk" id="gBack">BACK</button><div class="cash panel"><span class="lbl">CAREER CASH</span><span class="val" id="cash3">$0</span></div><button class="obtn chk" id="gDone">RACE</button></div>
@@ -341,16 +342,20 @@ const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 
 /* ================= DATA ================= */
 const TRUCKS=[
- {name:'Desert Hammer',num:1, color:0xd8262b,acc2:0xffffff,spd:8,acc:7,hdl:6,nit:6,style:'swoosh',rim:0x1d2026},
- {name:'Blue Thunder', num:7, color:0x1f6fe0,acc2:0xffffff,spd:7,acc:8,hdl:7,nit:5,style:'chevron',rim:0xeeeeee},
- {name:'Black Mamba',  num:13,color:0x1d2026,acc2:0xff7a1a,spd:9,acc:6,hdl:5,nit:7,style:'split',rim:0xff7a1a},
- {name:'Orange Crush', num:34,color:0xff6a13,acc2:0x1d2026,spd:7,acc:7,hdl:8,nit:5,style:'splash',rim:0xffd21a},
- {name:'Ghost Rider',  num:65,color:0xeeeeee,acc2:0x2a8ce8,spd:8,acc:8,hdl:6,nit:5,style:'splash',rim:0xd32020},
- {name:'Purple Haze',  num:23,color:0x7a3cc8,acc2:0xffd21a,spd:6,acc:9,hdl:7,nit:6,style:'swoosh',rim:0xffd21a},
- {name:'Yellow Jacket',num:8, color:0xffc81a,acc2:0x1d2026,spd:7,acc:6,hdl:8,nit:7,style:'chevron',rim:0x1d2026},
- {name:'Steel Baja',   num:51,color:0x8a939e,acc2:0x1f6fe0,spd:8,acc:6,hdl:7,nit:7,style:'split',rim:0x1f6fe0},
- {name:'Red Rocket',   num:76,color:0x9c1020,acc2:0xeeeeee,spd:10,acc:5,hdl:5,nit:7,style:'chevron',rim:0xc4c9d0},
- {name:'Ice Storm',    num:99,color:0x2ec5ff,acc2:0x0b2a55,spd:6,acc:7,hdl:9,nit:7,style:'splash',rim:0xeeeeee},
+ {name:'Blue Thunder RC',num:7,color:0x2a8ce8,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/blue_thunder_rc_truck.glb'},
+ {name:'Blue Thunder',num:8,color:0x1f6fe0,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/blue_thunder_trophy_truck.glb'},
+ {name:'Chiflados Beast',num:63,color:0xd8e020,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/chiflados_racing_beast.glb'},
+ {name:'Chihuahua Racer',num:17,color:0x6fd82a,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/chihuahua_racing_nissan_trophy_truck.glb'},
+ {name:'Desert Fury',num:34,color:0xff4a1a,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/desert_racer_fury.glb'},
+ {name:'Weird Racer',num:11,color:0x9a3cc8,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/drink_weird_desert_racer.glb'},
+ {name:'Hoon Machine',num:43,color:0x5a3cc8,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/hoonigan_trophy_truck.glb'},
+ {name:'Desert Buggy',num:9,color:0x6a645a,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/off_road_racing_buggy.glb'},
+ {name:'Raptor Racer',num:21,color:0xcfd3d8,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/optima_ford_raptor_race_truck.glb'},
+ {name:'Red Rally',num:1,color:0x1d2a6e,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/red_bull_rally_truck.glb'},
+ {name:'Red TSC',num:5,color:0xd8262b,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/red_tsc_racing_trophy_truck.glb'},
+ {name:'Off Road Beast',num:27,color:0x1d2026,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/rockstar_off_road_beast.glb'},
+ {name:'Orange Crusher',num:33,color:0xff8a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/tonka_off_road_trophy_truck.glb'},
+ {name:'Slash RC',num:99,color:0xff5a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/traxxas_slash_rc_truck.glb'}
 ];
 const derive=d=>({max:38.7+d.spd*1.3,acc:19+d.acc*1.9,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
 const MAXLV=10,lvOf=u=>({spd:1+u.spd,acc:1+u.acc,hdl:1+u.hdl,nit:1+u.nit});
@@ -380,7 +385,7 @@ const TRACKS=[
 ];
 const HANDLING={loose:{grip:.7},normal:{grip:1},tight:{grip:1.7},rails:{grip:3}};
 const STEERSPD={slow:{turn:.8,gain:1.4,smooth:6},medium:{turn:1,gain:1.8,smooth:10},fast:{turn:1.25,gain:2.4,smooth:16}};
-const W=13, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
+const W=15, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
@@ -538,7 +543,24 @@ function rimTex(col,style='beadlock'){const key=col+style;if(RIMC[key])return RI
  x.fillStyle=hex(col);for(let i=0;i<8;i++){const a=i/8*6.283;x.save();x.translate(64,64);x.rotate(a);x.fillRect(-5,-40,10,30);x.restore()}
  x.fillStyle='#16171a';x.beginPath();x.arc(64,64,14,0,7);x.fill();x.fillStyle='#c4c9d0';for(let i=0;i<20;i++){const a=i/20*6.283;x.beginPath();x.arc(64+Math.cos(a)*53,64+Math.sin(a)*53,2.6,0,7);x.fill()}
  return RIMC[key]=new THREE.CanvasTexture(c)}
+/* ---------- 3D truck models (.glb) ---------- */
+const GLBC={};
+function loadGLB(url){if(GLBC[url])return GLBC[url];GLBC[url]=new Promise((res,rej)=>{new THREE.GLTFLoader().load(url,gl=>{
+ const inner=gl.scene;inner.traverse(o=>{if(o.isMesh){const mm=Array.isArray(o.material)?o.material:[o.material];mm.forEach(mt=>{if(mt.map)mt.map.encoding=THREE.LinearEncoding;mt.roughness=.42;mt.metalness=.18;mt.userData.shared=true;mt.needsUpdate=true})}});
+ const w=new THREE.Group();w.add(inner);inner.rotation.y=Math.PI/2;           // models face -X, game trucks face +Z
+ let b=new THREE.Box3().setFromObject(w);const sz=b.getSize(new THREE.Vector3()),k=5.6/sz.z;inner.scale.multiplyScalar(k);
+ b=new THREE.Box3().setFromObject(w);const c=b.getCenter(new THREE.Vector3());inner.position.x-=c.x;inner.position.z-=c.z;inner.position.y-=b.min.y;
+ w.userData.ready=true;res(w)},undefined,e=>{delete GLBC[url];rej(e)})});return GLBC[url]}
+function makeGLBTruck(def){
+ const g=new THREE.Group(),ch=new THREE.Group();g.add(ch);g.rotation.order='YXZ';
+ const flame=new THREE.Mesh(GEO.flame,MAT.flame);flame.position.set(.55,1.0,-2.85);flame.visible=false;ch.add(flame);const flame2=flame.clone();flame2.position.x=-.55;ch.add(flame2);
+ const sf=STIFF[def.stiff]||STIFF.medium;ch.position.y=def.ride||0;
+ const m={g,ch,wheels:[],flames:[flame,flame2],ride:def.ride||0,bounceK:sf.bounce,suspK:sf.susp};
+ m.ready=loadGLB(def.glb).then(src=>{ch.add(src.clone(true));return m}).catch(()=>m);
+ return m}
+function preloadTrucks(){return Promise.all(TRUCKS.map(t=>loadGLB(t.glb).catch(()=>null)))}
 function makeTruck(def){
+ if(def.glb&&THREE.GLTFLoader)return makeGLBTruck(def);
  const g=new THREE.Group(),ch=new THREE.Group();g.add(ch);
  const paint=new THREE.MeshStandardMaterial({color:def.color,roughness:.26,metalness:.35});
  const liv=new THREE.MeshStandardMaterial({map:liveryTex(def),roughness:.26,metalness:.3});
@@ -731,7 +753,7 @@ function startRace(){
  const dust=makeDust(settings.quality==='high'?900:450,T.def.theme==='indoor'?0x8a6a50:0xd8bf98);scene.add(dust.pts);
  const blobMat=new THREE.MeshBasicMaterial({map:TEX.blob,transparent:true,depthWrite:false});
  const skill={easy:.84,normal:.93,hard:1.0}[settings.diff];
- const order=[...Array(10).keys()].filter(i=>i!==settings.truck).sort(()=>Math.random()-.5);order.push(settings.truck);
+ const order=[...Array(TRUCKS.length).keys()].filter(i=>i!==settings.truck).sort(()=>Math.random()-.5).slice(0,NRACERS-1);order.push(settings.truck);
  const trucks=order.map((ti,k)=>{
   const def=truckDef(ti),m=makeTruck(def);scene.add(m.g);
   const blob=new THREE.Mesh(GEO.plane,blobMat);blob.rotation.x=-Math.PI/2;blob.scale.set(4.2,6,1);scene.add(blob);
@@ -1020,7 +1042,7 @@ function decalBox(d){const im=IMGS[d.id];if(!imgReady(im))return{w:d.w,h:d.w};co
 function fitDecal(d){const{w,h}=decalBox(d),ar=h/w,bw=5.2,bh=.84;d.w=Math.min(bw,bh/ar);d.z=0;d.y=1.34;d.r=0}
 
 /* ---------- garage screen ---------- */
-let gTab='paint',selDecal=-1,rtPending=false,gDrag=null;
+let gTab='up',selDecal=-1,rtPending=false,gDrag=null;
 function garageOn(){return!$('#garage').classList.contains('hide')}
 function refreshTruck(){if(rtPending)return;rtPending=true;setTimeout(()=>{rtPending=false;setGarageTruck(settings.truck,true);if(gTab==='stickers')drawSCan()},120)}
 function openGarage(){showScreen('garage');updCash();$('#gname').textContent=TRUCKS[settings.truck].name.toUpperCase();selDecal=-1;renderTab()}
@@ -1156,14 +1178,14 @@ function buildGarage(){
  const plat=new THREE.Mesh(new THREE.CylinderGeometry(4.9,4.9,.14,64),[M(0x2a2d33,{metalness:.8,roughness:.3}),M(0xffffff,{map:plateTex(),metalness:.75,roughness:.32}),M(0x2a2d33)]);plat.position.y=.41;turn.add(plat);
  const turnR=new THREE.Group();mirror.add(turnR);turnR.add(plat.clone());
  // display trucks either side, angled toward the camera
- const show=(i,x,z,ry)=>{const m=makeTruck(truckDef(i));m.g.position.set(x,0,z);m.g.rotation.y=ry;s.add(m.g);mirror.add(m.g.clone())};
+ const show=(i,x,z,ry)=>{const m=makeTruck(truckDef(i));m.g.position.set(x,0,z);m.g.rotation.y=ry;s.add(m.g);(m.ready||Promise.resolve()).then(()=>mirror.add(m.g.clone()))};
  show(1,-10.5,-5.5,.75);show(5,10.5,-5.5,-.75);
  // reflections on paint/chrome from this room
  garage={s,plat:turn,turnR,truck:null,cur:-1};
 }
-function disposeTruck(m){const shared=new Set(Object.values(MAT)),rims=new Set(Object.values(RIMC));m.g.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>{if(shared.has(mt))return;if(mt.map&&!rims.has(mt.map))mt.map.dispose();mt.dispose()})})}
+function disposeTruck(m){const shared=new Set(Object.values(MAT)),rims=new Set(Object.values(RIMC));m.g.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>{if(shared.has(mt)||mt.userData.shared)return;if(mt.map&&!rims.has(mt.map))mt.map.dispose();mt.dispose()})})}
 function setGarageTruck(i,force){if(!force&&garage.cur===i)return;garage.cur=i;if(garage.truck){garage.plat.remove(garage.truck.g);disposeTruck(garage.truck)}const m=makeTruck(truckDef(i));m.g.position.y=.48;garage.plat.add(m.g);garage.truck=m;
- garage.turnR.clear();const r=m.g.clone();garage.turnR.add(r)}
+ garage.turnR.clear();(m.ready||Promise.resolve()).then(()=>{if(garage.truck!==m)return;garage.turnR.clear();garage.turnR.add(m.g.clone())})}
 let gSpin=null;
 function renderGarage(dt){if(!gSpin)garage.plat.rotation.y+=dt*.5;garage.turnR.rotation.y=garage.plat.rotation.y;const sel=!$('#select').classList.contains('hide'),go=garageOn();
  const w=innerWidth/innerHeight;const z=w<1?20:14;camera.position.set(0,sel?6:go?6:5.6,sel?z:go?z+2:z+2);camera.lookAt(0,sel?2.2:go?1.8:2.2,0);
@@ -1193,15 +1215,15 @@ function buildTracks(){const g=$('#tgrid');g.innerHTML='';
 $('#bRace').onclick=()=>{buildSelect();showScreen('select')};
 $('#bControls').onclick=()=>startEdit('menu');
 $('#bSettings').onclick=()=>{openSettings('title')};
-$('#prevT').onclick=()=>{settings.truck=(settings.truck+9)%10;saveSettings();buildSelect()};
-$('#nextT').onclick=()=>{settings.truck=(settings.truck+1)%10;saveSettings();buildSelect()};
+$('#prevT').onclick=()=>{settings.truck=(settings.truck+TRUCKS.length-1)%TRUCKS.length;saveSettings();buildSelect()};
+$('#nextT').onclick=()=>{settings.truck=(settings.truck+1)%TRUCKS.length;saveSettings();buildSelect()};
 $('#selMenu').onclick=goMenu;$('#selGarage').onclick=openGarage;$('#gBack').onclick=()=>{buildSelect();showScreen('select')};$('#gDone').onclick=()=>{buildTracks();showScreen('tracks')};
 $$('.gtabs button').forEach(b=>b.onclick=()=>{gTab=b.dataset.t;selDecal=-1;renderTab()});$('#selGo').onclick=()=>{buildTracks();showScreen('tracks')};
 $('#trBack').onclick=()=>{buildSelect();showScreen('select')};
 $('#lapM').onclick=()=>{settings.laps=Math.max(1,settings.laps-1);saveSettings();$('#lapV').textContent=settings.laps+' LAPS'};
 $('#lapP').onclick=()=>{settings.laps=Math.min(10,settings.laps+1);saveSettings();$('#lapV').textContent=settings.laps+' LAPS'};
 let loading=false;
-function goRace(){if(loading)return;loading=true;$('#trGo').textContent='LOADING...';setTimeout(()=>{try{mapPath=null;startRace()}finally{loading=false;$('#trGo').textContent='RACE!'}},40)}
+function goRace(){if(loading)return;loading=true;$('#trGo').textContent='LOADING...';preloadTrucks().then(()=>{try{mapPath=null;startRace()}finally{loading=false;$('#trGo').textContent='RACE!'}})}
 $('#trGo').onclick=goRace;
 let setFrom='title';
 function openSettings(from){setFrom=from;$$('#settings .seg[data-s]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(settings[sg.dataset.s])===b.dataset.v)));showScreen('settings')}
@@ -1238,7 +1260,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else renderGarage(dt)}
 makeTextures();initGeo();initMat();initTruckGeo();builtinStickers();buildGarage();
 $('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left)':'Arrows / WASD to steer · Space = Nitro bottle · or use the mouse on the on-screen wheel';
-onResize();goMenu();requestAnimationFrame(frame);
+onResize();goMenu();requestAnimationFrame(frame);preloadTrucks();
 window.__dbg={get race(){return race},get state(){return state},startRace,settings,TD,sim:{physicsStep,aiInput,collide,checkLap}};
 </script>
 </body>
