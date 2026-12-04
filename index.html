@@ -310,7 +310,7 @@ html,body{font-family:'Exo 2','Arial Black',Impact,sans-serif;font-style:italic;
   <h2 class="ttl">SETTINGS</h2>
   <div class="row">DIFFICULTY<div class="seg" data-s="diff"><button data-v="easy">EASY</button><button data-v="normal">NORMAL</button><button data-v="hard">HARD</button></div></div>
   <div class="row">AUTO GAS<div class="seg" data-s="autoGas"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
-  <div class="row">STEERING<div class="seg" data-s="steer"><button data-v="wheel">POINT WHEEL</button><button data-v="lr">LEFT / RIGHT</button></div></div>
+  <div class="row">STEERING<div class="seg" data-s="steer"><button data-v="wheel">STEERING WHEEL</button><button data-v="point">POINT DIRECTION</button></div></div>
   <div class="row">HANDLING<div class="seg" data-s="grip"><button data-v="loose">LOOSE</button><button data-v="normal">NORMAL</button><button data-v="tight">TIGHT</button><button data-v="rails">ON RAILS</button></div></div>
   <div class="row" style="flex-wrap:wrap">STEERING (STIFF = SLOW TURNS)<div class="grange" style="flex:1 1 260px;margin:0"><span>STIFF</span><input type="range" id="sensR" min="0.1" max="1.5" step="0.05"><span>LOOSE</span><b id="sensV" style="min-width:44px;text-align:right">60%</b></div></div>
   <div class="row">STEERING SPEED<div class="seg" data-s="steerSpd"><button data-v="slow">SLOW</button><button data-v="medium">MEDIUM</button><button data-v="fast">FAST</button></div></div>
@@ -411,7 +411,7 @@ const W=15, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
 const settings=Object.assign({diff:'normal',autoGas:'1',steer:'wheel',sound:'1',quality:'high',laps:3,camMode:0,cams:JSON.parse(JSON.stringify(DEF_CAMS)),truck:4,track:0,grip:'tight',steerSpd:'medium',sens:.35},store.get('settings',{}));
-settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));settings.camMode=0;if(!settings.sensV2){settings.sens=.35;settings.sensV2=1}
+settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));settings.camMode=0;if(!settings.sensV2){settings.sens=.35;settings.sensV2=1}if(!settings.steerV2){settings.steer='wheel';settings.steerV2=1}
 const saveSettings=()=>store.set('settings',settings);
 let cash=store.get('cash',3000);
 const DEF_LAYOUT={joy:{x:.84,y:.74},nitro:{x:.11,y:.78},brake:{x:.64,y:.86},sJoy:1,sBtn:1};
@@ -847,11 +847,13 @@ function playerInput(t){
  if(keys.up)inp.throttle=1;if(keys.down||brakeHeld)inp.brake=1;
  let ks=0;if(keys.left)ks+=1;if(keys.right)ks-=1;
  joy.sx=lerp(joy.sx||0,joy.x,.1);joy.sy=lerp(joy.sy||0,joy.y,.1);const mag=Math.hypot(joy.x,joy.y);
- if(joy.on&&mag>.22){
-  if(settings.steer==='wheel'&&settings.camMode!==1){
+ if(joy.on){
+  if(settings.steer==='point'&&mag>.22){
    const y=cam.yaw,fx=Math.sin(y),fz=Math.cos(y),rx=-Math.cos(y),rz=Math.sin(y);
    const dx=fx*joy.sy+rx*joy.sx,dz=fz*joy.sy+rz*joy.sx;inp.th=Math.atan2(dx,dz);
-  }else{{const jx=-joy.sx;inp.steer=clamp(Math.sign(jx)*Math.pow(Math.abs(jx),1.6-sensK()*.6)*sensK()*1.3,-1,1)}if(joy.y<-.6)inp.brake=Math.max(inp.brake,.8)}
+  }else{ // steering wheel: left/right amount = how much you turn, centre = straight
+   const dz=.07,ax=Math.abs(joy.sx),v=ax<dz?0:Math.min(1,(ax-dz)/(.9-dz)),curve=clamp(2.4-1.2*sensK(),.6,2.4);
+   inp.steer=-Math.sign(joy.sx)*Math.pow(v,curve);if(joy.sy<-.85&&ax<.45)inp.brake=Math.max(inp.brake,.8)}
   if(settings.autoGas!=='1')inp.throttle=clamp(mag,0,1);
  }else if(ks)inp.steer=ks*clamp(.4+sensK()*.6,0,1.3);
  return inp;
@@ -1015,8 +1017,8 @@ function bindCtrl(el,down,move,up){let drag=null;
 const joyEl=$('#joy');
 function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,R=r.width*.36;
  let x=(e.clientX-cx)/R,y=-(e.clientY-cy)/R;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}joy.x=x;joy.y=y;
- $('#knob').style.transform=`translate(${x*R}px,${-y*R}px)`;$('#joyArr').style.transform=`rotate(${Math.atan2(x,y)}rad)`}
-bindCtrl(joyEl,e=>{joy.on=true;joyEl.classList.add('act');joyMove(e)},e=>{if(joy.on)joyMove(e)},()=>{joy.on=false;joy.x=joy.y=0;joyEl.classList.remove('act');$('#knob').style.transform=''});
+ $('#knob').style.transform=`translate(${x*R}px,${-y*R}px)`;const rot=settings.steer==='point'?Math.atan2(x,y):x*1.4;$('#joyArr').style.transform=`rotate(${rot}rad)`;$('#joy .spk').style.transform=settings.steer==='point'?'':`rotate(${x*1.4}rad)`}
+bindCtrl(joyEl,e=>{joy.on=true;joyEl.classList.add('act');joyMove(e)},e=>{if(joy.on)joyMove(e)},()=>{joy.on=false;joy.x=joy.y=0;joy.sx=joy.sy=0;joyEl.classList.remove('act');$('#knob').style.transform='';$('#joy .spk').style.transform='';$('#joyArr').style.transform=''});
 bindCtrl($('#nitro'),()=>{nitroHeld=true},()=>{},()=>{nitroHeld=false});
 bindCtrl($('#brake'),()=>{brakeHeld=true;$('#brake').classList.add('on')},()=>{},()=>{brakeHeld=false;$('#brake').classList.remove('on')});
 function startEdit(from){editing=true;editFrom=from;showScreen(null);$('#ctrl').classList.remove('hide');$('#ctrl').classList.add('edit');$('#editBar').classList.remove('hide');
