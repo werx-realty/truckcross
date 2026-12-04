@@ -169,6 +169,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
 #rot{position:fixed;inset:0;z-index:60;background:#0b2f63;display:none;place-items:center;text-align:center;padding:30px;font-size:26px}
 </style>
 <style id="metal">
+#tracks .grid{align-content:start;grid-auto-rows:auto}
+.tcard{aspect-ratio:auto!important;height:clamp(104px,15vw,168px);flex:none}
+.tcard canvas{object-fit:cover}
 .tcard .prize{transform:none!important;top:6px!important;right:8px!important;text-align:right;white-space:nowrap;font-size:clamp(12px,1.5vw,17px)!important;line-height:1.1;-webkit-text-stroke:0!important;text-shadow:0 2px 0 #000}
 .tcard .prize small{color:#8fe3ff;font-size:.85em}
 .tcard .l{-webkit-text-stroke:0!important;text-shadow:0 2px 0 #000}
@@ -363,6 +366,9 @@ const trackTier=tr=>clamp(1.5+(tr.prize-800)/700*6,1,9);
 function serp(n,sp,xl,xr,rx){const p=[],y0=(n-1)*sp/2;for(let r=0;r<n;r++){const y=y0-r*sp;
  if(r%2===0){p.push([xl,y],[xr,y]);if(r<n-1)p.push([xr+sp*.75,y-sp/2])}else{p.push([xr,y],[xl,y]);if(r<n-1)p.push([xl-sp*.75,y-sp/2])}}
  const yl=y0-(n-1)*sp;p.push([(xl+rx)/2,yl-sp*.35],[rx,yl+sp*.5],[rx,y0-sp*.5],[(xl+rx)/2,y0+sp*.3]);return p}
+function clover(){const p=[];for(let k=0;k<3;k++){const a=Math.PI/2+k*2*Math.PI/3;
+ for(const[r,da]of[[62,-.42],[120,-.33],[150,-.1],[150,.1],[120,.33],[62,.42]])p.push([Math.cos(a+da)*r,Math.sin(a+da)*r]);
+ p.push([Math.cos(a+Math.PI/3)*40,Math.sin(a+Math.PI/3)*40])}return p}
 const TRACKS=[
  {name:'Stadium Snake',theme:'indoor',seat:0x9b2230,prize:900,start:[-55,55],
   pts:[[-100,55],[0,55],[85,55],[107,35],[85,15],[0,15],[-70,15],[-92,-5],[-70,-25],[0,-25],[85,-25],[102,-40],[85,-55],[0,-55],[-80,-55],[-110,-45],[-125,-15],[-125,30],[-118,50]]},
@@ -382,6 +388,16 @@ const TRACKS=[
  {name:'Triple Threat',theme:'indoor',seat:0x2a74d0,prize:1250,start:[-60,45],feat:['triple','triple','whoops','triple','table'],pts:serp(4,30,-90,95,-138)},
  {name:'Whoop Hollow',theme:'desert',prize:1150,start:[-60,50],feat:['whoops','double','whoops','rhythm'],pts:[[-120,50],[120,50],[145,20],[120,-10],[40,-10],[15,-40],[-25,-52],[-120,-52],[-148,0]]},
  {name:'Grand Finale',theme:'indoor',seat:0x9b2230,prize:1500,start:[-60,75],feat:['double','triple','rhythm','whoops','triple','table'],pts:serp(6,30,-95,95,-143)},
+ {name:'Triangle Trap',theme:'desert',prize:1100,pts:[[-120,-60],[0,-60],[120,-60],[145,-35],[45,50],[0,80],[-45,50],[-145,-35]].reverse()},
+ {name:'Lightning Bolt',theme:'indoor',seat:0xffc81a,prize:1200,pts:[[-120,80],[10,80],[60,52],[0,32],[-12,18],[10,6],[80,0],[115,-35],[155,-50],[172,-12],[160,52],[125,98],[40,120],[-80,120],[-145,102]]},
+ {name:'Clover',theme:'desert',prize:1250,pts:clover()},
+ {name:'Hourglass',theme:'indoor',seat:0x7a3cc8,prize:1150,pts:[[-120,85],[120,85],[142,58],[32,16],[142,-58],[120,-85],[-120,-85],[-142,-58],[-32,-16],[-142,58]]},
+ {name:'Zig Zag Ridge',theme:'desert',prize:1200,pts:[[100,-60],[-100,-60],[-142,-30],[-135,30],[-110,72],[-60,25],[-10,72],[40,25],[90,72],[138,55],[152,5],[140,-42]]},
+ {name:'Box Canyon',theme:'indoor',seat:0x9b2230,prize:1300,pts:[[-130,72],[-25,72],[-25,25],[30,25],[30,72],[130,72],[132,-72],[45,-72],[45,-22],[-12,-22],[-12,-72],[-132,-72]].reverse()},
+ {name:'Teardrop',theme:'desert',prize:1100,pts:[[-150,0],[-100,70],[0,95],[100,70],[160,0],[100,-32],[40,-20],[0,-62],[-60,-82],[-130,-55]]},
+ {name:'Stadium Cross',theme:'indoor',seat:0x2a74d0,prize:1350,pts:[[-40,90],[40,90],[40,40],[120,40],[120,-40],[40,-40],[40,-110],[-40,-110],[-40,-40],[-120,-40],[-120,40],[-40,40]]},
+ {name:'Heart Break',theme:'indoor',seat:0xd8262b,prize:1250,pts:[[0,-95],[90,-12],[122,38],[100,82],[50,92],[0,55],[-50,92],[-100,82],[-122,38],[-90,-12]].reverse()},
+ {name:'Snake Pit',theme:'desert',prize:1400,pts:serp(4,40,-70,80,-125).map(([x,y])=>[y,x]).reverse()},
 ];
 const HANDLING={loose:{grip:.7},normal:{grip:1},tight:{grip:1.7},rails:{grip:3}};
 const STEERSPD={slow:{turn:.8,gain:1.4,smooth:6},medium:{turn:1,gain:1.8,smooth:10},fast:{turn:1.25,gain:2.4,smooth:16}};
@@ -616,7 +632,9 @@ function profAt(p,u){for(let k=1;k<p.length;k++)if(u<=p[k][0]){const a=p[k-1],b=
 function buildTrackData(def){
  const curve=new THREE.CatmullRomCurve3(def.pts.map(p=>new THREE.Vector3(p[0],0,p[1])),true,'centripetal');
  const L=curve.getLength(),N=Math.round(L);let sp=curve.getSpacedPoints(N);sp.pop();
- let si=0,bd=1e9;sp.forEach((p,i)=>{const d=(p.x-def.start[0])**2+(p.z-def.start[1])**2;if(d<bd){bd=d;si=i}});
+ let si=0,bd=1e9;if(def.start)sp.forEach((p,i)=>{const d=(p.x-def.start[0])**2+(p.z-def.start[1])**2;if(d<bd){bd=d;si=i}});
+ else{const M=sp.length,hd=sp.map((p,i)=>{const q=sp[(i+1)%M];return Math.atan2(q.x-p.x,q.z-p.z)}),kk=hd.map((h,i)=>Math.abs(wrapA(hd[(i+3)%M]-hd[(i-3+M)%M]))/6);
+  let best=0,bs=0;for(let i=0;i<M;i++){let n=0;while(n<M&&kk[(i+n)%M]<.012)n++;if(n>best){best=n;bs=i}if(n>=M)break}si=(bs+Math.min(best-5,Math.max(48,Math.round(best*.6))))%M}
  sp=sp.slice(si).concat(sp.slice(0,si));
  const ds=L/N,F=()=>new Float32Array(N);
  const cx=F(),cz=F(),tx=F(),tz=F(),nx=F(),nz=F(),k=F(),h=F();
