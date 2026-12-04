@@ -180,10 +180,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
     <div><span>BEST LAP</span> <b id="tBest">-:--.--</b></div>
   </div>
   <button id="pauseBtn" class="obtn chk">PAUSE</button>
-  <button id="camBtn" class="obtn chk">CAMERA</button>
   <div id="mapBox"><canvas id="map" width="440" height="312"></canvas><div id="lapTxt">LAP 1/3</div></div>
   <div id="center"><div id="lights" class="hide"><i></i><i></i><i></i><i></i><i></i></div><div id="big"></div><div id="msg"></div></div>
-  <div id="keyHint" class="hide">Arrows / WASD steer · Space = Nitro bottle · S = Brake · C = Camera · drag screen = move camera · scroll = zoom · P = Pause</div>
+  <div id="keyHint" class="hide">Arrows / WASD steer · Space = Nitro bottle · S = Brake · P = Pause</div>
 </div>
 
 <!-- Touch controls -->
@@ -254,7 +253,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
   <div class="row">STEERING SPEED<div class="seg" data-s="steerSpd"><button data-v="slow">SLOW</button><button data-v="medium">MEDIUM</button><button data-v="fast">FAST</button></div></div>
   <div class="row">SOUND<div class="seg" data-s="sound"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="row">QUALITY<div class="seg" data-s="quality"><button data-v="low">FAST</button><button data-v="high">PRETTY</button></div></div>
-  <div class="row">CAMERA<div class="seg"><button id="camReset">RESET CAMERA</button></div></div>
   <div style="text-align:center;margin-top:10px"><button class="obtn sm chk" id="setDone">DONE</button></div>
 </div></div>
 
@@ -263,7 +261,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
   <h2 class="ttl">PAUSED</h2>
   <button class="obtn chk sm" id="pResume">RESUME</button>
   <button class="obtn chk sm" id="pRestart">RESTART</button>
-  <button class="obtn chk sm" id="pCam">CHANGE CAMERA</button>
   <button class="obtn chk sm" id="pEdit">MOVE CONTROLS</button>
   <button class="obtn chk sm" id="pSet">SETTINGS</button>
   <button class="obtn chk sm" id="pQuit">QUIT RACE</button>
@@ -331,7 +328,7 @@ const W=13, GRAV=60, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
 const settings=Object.assign({diff:'normal',autoGas:'1',steer:'wheel',sound:'1',quality:'high',laps:3,camMode:0,cams:JSON.parse(JSON.stringify(DEF_CAMS)),truck:4,track:0,grip:'tight',steerSpd:'medium'},store.get('settings',{}));
-if(!settings.cams||settings.cams.length!==3)settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));
+settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));settings.camMode=0;
 const saveSettings=()=>store.set('settings',settings);
 let cash=store.get('cash',3000);
 const DEF_LAYOUT={joy:{x:.84,y:.74},nitro:{x:.11,y:.78},brake:{x:.64,y:.86},sJoy:1,sBtn:1};
@@ -699,7 +696,6 @@ function startRace(){
 const keys={};
 const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'nitro',ShiftLeft:'nitro',ShiftRight:'nitro'};
 addEventListener('keydown',e=>{const k=KEYMAP[e.code];if(k){keys[k]=true;e.preventDefault()}
- if(e.code==='KeyC'&&(state==='race'||state==='countdown'))cycleCam();
  if((e.code==='KeyP'||e.code==='Escape')){if(state==='race'||state==='countdown')pauseGame();else if(state==='paused')resumeGame()}});
 addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)keys[k]=false});
 const joy={x:0,y:0,on:false,id:null};let nitroHeld=false,brakeHeld=false;
@@ -848,14 +844,14 @@ function updateCamera(dt){
 }
 // drag/pinch on the game view moves the camera
 const ptrs=new Map();let pinch=0;
-canvas.addEventListener('pointerdown',e=>{if(!race||!(state==='race'||state==='countdown'||state==='finished'))return;canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+canvas.addEventListener('pointerdown',e=>{return;canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const cs=settings.cams[settings.camMode];
  if(ptrs.size===1){cs.yaw-=(e.clientX-p.x)*.006;cs.tilt=clamp(cs.tilt+(e.clientY-p.y)*.004,.12,1.45)}
  p.x=e.clientX;p.y=e.clientY;
  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0)cs.zoom=clamp(cs.zoom*pinch/d,.45,2.4);pinch=d}});
 const endPtr=e=>{if(ptrs.delete(e.pointerId))saveSettings();pinch=0};
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
-canvas.addEventListener('wheel',e=>{if(!race)return;const cs=settings.cams[settings.camMode];cs.zoom=clamp(cs.zoom*(1+e.deltaY*.001),.45,2.4);saveSettings();e.preventDefault()},{passive:false});
+canvas.addEventListener('wheel',e=>{return;const cs=settings.cams[settings.camMode];cs.zoom=clamp(cs.zoom*(1+e.deltaY*.001),.45,2.4);saveSettings();e.preventDefault()},{passive:false});
 
 /* ---------- touch controls ---------- */
 const CBASE={joy:180,nitro:130,brake:84};
@@ -1140,14 +1136,14 @@ $('#trGo').onclick=goRace;
 let setFrom='title';
 function openSettings(from){setFrom=from;$$('#settings .seg[data-s]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(settings[sg.dataset.s])===b.dataset.v)));showScreen('settings')}
 $$('#settings .seg[data-s] button').forEach(b=>b.onclick=()=>{const k=b.parentElement.dataset.s;settings[k]=b.dataset.v;saveSettings();openSettings(setFrom);if(k==='quality'){setPR();onResize()}});
-$('#camReset').onclick=()=>{settings.cams=JSON.parse(JSON.stringify(DEF_CAMS));saveSettings();flash('CAMERA RESET')};
+
 $('#setDone').onclick=()=>showScreen(setFrom);
 let prevState='race';
 function pauseGame(){if(state!=='race'&&state!=='countdown')return;prevState=state;state='paused';Snd.engine(0,false);showScreen('pause')}
 function resumeGame(){showScreen(null);state=prevState;last=performance.now()}
-$('#pauseBtn').onclick=pauseGame;$('#camBtn').onclick=cycleCam;
+$('#pauseBtn').onclick=pauseGame;
 $('#pResume').onclick=resumeGame;$('#pRestart').onclick=()=>{mapPath=null;startRace()};
-$('#pCam').onclick=()=>{cycleCam();resumeGame()};$('#pEdit').onclick=()=>startEdit('pause');$('#pSet').onclick=()=>openSettings('pause');$('#pQuit').onclick=goMenu;
+$('#pEdit').onclick=()=>startEdit('pause');$('#pSet').onclick=()=>openSettings('pause');$('#pQuit').onclick=goMenu;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 function showResults(){state='results';Snd.engine(0,false);const st=standings(),p=race.player,pn=st.indexOf(p)+1;
  const prizes=[1,.7,.5,.35,.25,.18,.12,.08,.05,.03];const won=Math.round(TRACKS[settings.track].prize*race.laps/3*prizes[pn-1]);cash+=won;store.set('cash',cash);
@@ -1171,7 +1167,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else if(race&&(state==='paused'||state==='results'||editing)){renderer.render(scene,camera)}
  else renderGarage(dt)}
 makeTextures();initGeo();initMat();initTruckGeo();builtinStickers();buildGarage();
-$('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left) · Drag the screen to move the camera':'Arrows / WASD to steer · Space = Nitro bottle · or use the mouse on the on-screen wheel';
+$('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left)':'Arrows / WASD to steer · Space = Nitro bottle · or use the mouse on the on-screen wheel';
 onResize();goMenu();requestAnimationFrame(frame);
 window.__dbg={get race(){return race},get state(){return state},startRace,settings,TD};
 </script>
