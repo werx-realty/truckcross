@@ -297,7 +297,7 @@ const TRUCKS=[
  {name:'Red Rocket',   num:76,color:0x9c1020,acc2:0xeeeeee,spd:10,acc:5,hdl:5,nit:7,style:'chevron',rim:0xc4c9d0},
  {name:'Ice Storm',    num:99,color:0x2ec5ff,acc2:0x0b2a55,spd:6,acc:7,hdl:9,nit:7,style:'splash',rim:0xeeeeee},
 ];
-const derive=d=>({max:31+d.spd*1.4,acc:15+d.acc*1.6,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
+const derive=d=>({max:36+d.spd*1.4,acc:19+d.acc*1.8,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
 function serp(n,sp,xl,xr,rx){const p=[],y0=(n-1)*sp/2;for(let r=0;r<n;r++){const y=y0-r*sp;
  if(r%2===0){p.push([xl,y],[xr,y]);if(r<n-1)p.push([xr+sp*.75,y-sp/2])}else{p.push([xr,y],[xl,y]);if(r<n-1)p.push([xl-sp*.75,y-sp/2])}}
  const yl=y0-(n-1)*sp;p.push([(xl+rx)/2,yl-sp*.35],[rx,yl+sp*.5],[rx,y0-sp*.5],[(xl+rx)/2,y0+sp*.3]);return p}
@@ -323,7 +323,7 @@ const TRACKS=[
 ];
 const HANDLING={loose:{grip:.7},normal:{grip:1},tight:{grip:1.7},rails:{grip:3}};
 const STEERSPD={slow:{turn:.8,gain:1.4,smooth:6},medium:{turn:1,gain:1.8,smooth:10},fast:{turn:1.25,gain:2.4,smooth:16}};
-const W=13, GRAV=60, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
+const W=13, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
@@ -527,9 +527,9 @@ function makeTruck(def){
 let T=null;
 function smoothArr(a,r){const N=a.length,o=new Float32Array(N);for(let i=0;i<N;i++){let s=0;for(let k=-r;k<=r;k++)s+=a[(i+k+N)%N];o[i]=s/(2*r+1)}return o}
 const PROF={
- double:[[0,0],[6,2.6],[6.8,2.5],[8.4,0],[12,0],[15,2.4],[16,2.5],[24,0]],
+ double:[[0,0],[5.5,2.8],[6.3,2.7],[8,0],[12,0],[15,2.4],[16,2.5],[24,0]],
  table:[[0,0],[6,2.3],[7,2.4],[17,2.4],[18,2.3],[24,0]],
- triple:[[0,0],[7,3.2],[7.8,3.1],[9.8,0],[17,0],[21,2.9],[22,3],[33,0]],
+ triple:[[0,0],[6.5,3.5],[7.3,3.4],[9.4,0],[17,0],[21,2.9],[22,3],[33,0]],
  rhythm:[[0,0],[4,1.6],[5,1.6],[7.5,0],[11.5,1.6],[12.5,1.6],[15,0],[19,1.6],[20,1.6],[22.5,0]],
 };
 const whoops=n=>{const a=[[0,0]];for(let q=0;q<n;q++){a.push([q*4.5+2.25,.9]);a.push([q*4.5+4.5,0])}return a};
@@ -550,17 +550,19 @@ function buildTrackData(def){
  // features on straights
  const straight=i=>ks[i]<.028;const run=new Int32Array(N+1);
  for(let i=N-1;i>=0;i--)run[i]=straight(i)?run[i+1]+1:0;
- const order=def.feat||['double','whoops','table','rhythm','triple','double','table'];let fi=0;
+ const back=new Int32Array(N);for(let i=0;i<N;i++)back[i]=straight(i)?(i?back[i-1]:0)+1:0;const RUNUP=Math.round(24/ds);
+ let feats=null;const order=def.feat||['double','whoops','table','rhythm','triple','double','table'];let fi=0;
  for(let i=30;i<N-55;){
+  if(back[i]<RUNUP&&(order[fi%order.length]==='double'||order[fi%order.length]==='triple')){i++;continue}
   let type=order[fi%order.length],p=type==='whoops'?whoops(5):PROF[type],len=p[p.length-1][0];
   const room=Math.min(run[i],N-50-i);
   if(room<len+5){ if(room>=18){p=whoops(Math.floor((room-5)/4.5));len=p[p.length-1][0]} else {i++;continue} }
-  const st=Math.round(2/ds);for(let j=0;j<=len/ds+1;j++){const u=j*ds;h[i+st+j]=Math.max(h[i+st+j],profAt(p,u))}
+  const st=Math.round(2/ds);(feats=feats||[]).push({i:i+st,type:p===PROF[type]?type:'whoops',len});for(let j=0;j<=len/ds+1;j++){const u=j*ds;h[i+st+j]=Math.max(h[i+st+j],profAt(p,u))}
   fi++;i+=Math.ceil(len/ds)+9;
  }
- const h2=F();for(let i=0;i<N;i++)h2[i]=(h[(i-1+N)%N]+2*h[i]+h[(i+1)%N])/4;
+ const h2=h;
  let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;for(let i=0;i<N;i++){mnx=Math.min(mnx,cx[i]);mxx=Math.max(mxx,cx[i]);mnz=Math.min(mnz,cz[i]);mxz=Math.max(mxz,cz[i])}
- return{def,N,L,ds,cx,cz,tx,tz,nx,nz,ks,h:h2,bs,bb:{mnx:mnx-W,mxx:mxx+W,mnz:mnz-W,mxz:mxz+W},mx:(mnx+mxx)/2,mz:(mnz+mxz)/2};
+ return{feats:feats||[],def,N,L,ds,cx,cz,tx,tz,nx,nz,ks,h:h2,bs,bb:{mnx:mnx-W,mxx:mxx+W,mnz:mnz-W,mxz:mxz+W},mx:(mnx+mxx)/2,mz:(mnz+mxz)/2};
 }
 function hAt(i,f,lat){
  const N=T.N;let s=i+f,i0=Math.floor(s);const fr=s-i0;i0=((i0%N)+N)%N;const i1=(i0+1)%N;
@@ -761,7 +763,7 @@ function physicsStep(t,inp,dt){
  t.vy-=GRAV*dt;t.y+=t.vy*dt;
  if(t.y<=gh){
   let vyG=(gh-t.lastG)/dt;const hs=Math.max(1,Math.hypot(t.vx,t.vz));if(vyG/hs>.8){vyG=hs*.8;t.speed*=.99}
-  if(!g){const imp=t.vy-vyG;if(imp<-12){t.susp=Math.min(1,-imp/32);for(let q=0;q<8;q++)race.dust.spawn(t.x+(Math.random()-.5)*3,gh+.4,t.z+(Math.random()-.5)*3,(Math.random()-.5)*8,Math.random()*3,(Math.random()-.5)*8,2.4,1.1)}if(vyG>5)t.speed*=(t.land||.85)}
+  if(!g){const imp=t.vy-vyG;if(imp<-12){t.susp=Math.min(1,-imp/32);for(let q=0;q<8;q++)race.dust.spawn(t.x+(Math.random()-.5)*3,gh+.4,t.z+(Math.random()-.5)*3,(Math.random()-.5)*8,Math.random()*3,(Math.random()-.5)*8,2.4,1.1)}if(vyG>5){t.speed*=(t.land||.85);t.cased=(t.cased||0)+1}t.lands=(t.lands||0)+1}
   t.y=gh;t.vy=Math.min(vyG,40);t.onGround=true;t.air=0;
  }else{t.onGround=false;t.air+=dt}
  t.lastG=gh;
@@ -1169,7 +1171,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 makeTextures();initGeo();initMat();initTruckGeo();builtinStickers();buildGarage();
 $('#titleHint').textContent=isTouch?'Steer with the wheel (bottom right) · Hold NITRO (bottom left)':'Arrows / WASD to steer · Space = Nitro bottle · or use the mouse on the on-screen wheel';
 onResize();goMenu();requestAnimationFrame(frame);
-window.__dbg={get race(){return race},get state(){return state},startRace,settings,TD};
+window.__dbg={get race(){return race},get state(){return state},startRace,settings,TD,sim:{physicsStep,aiInput,collide,checkLap}};
 </script>
 </body>
 </html>
