@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/DecalGeometry.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action:none;overscroll-behavior:none;
@@ -169,6 +170,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
 #rot{position:fixed;inset:0;z-index:60;background:#0b2f63;display:none;place-items:center;text-align:center;padding:30px;font-size:26px}
 </style>
 <style id="metal">
+.hueBar{height:8px;border-radius:4px;margin:-4px 0 4px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.sth.on{border-color:#ff3b3b!important;box-shadow:0 0 0 2px #ff3b3b}
 #tracks .grid{align-content:start;grid-auto-rows:auto}
 .tcard{aspect-ratio:auto!important;height:clamp(104px,15vw,168px);flex:none}
 .tcard canvas{object-fit:cover}
@@ -287,7 +290,7 @@ html,body{font-family:'Exo 2','Arial Black',Impact,sans-serif;font-style:italic;
 <div id="garage" class="screen hide">
   <div id="gname" class="ttl"></div>
   <div class="gpanel panel">
-    <div class="gtabs"><button data-t="paint" class="hide">PAINT</button><button data-t="wheels" class="hide">WHEELS</button><button data-t="stickers" class="hide">STICKERS</button><button data-t="susp">SUSPENSION</button><button data-t="up">UPGRADES</button></div>
+    <div class="gtabs"><button data-t="paint">PAINT</button><button data-t="wheels" class="hide">WHEELS</button><button data-t="stickers">LOGOS</button><button data-t="susp">SUSPENSION</button><button data-t="up">UPGRADES</button></div>
     <div class="gbody gscroll" id="gbody"></div>
   </div>
   <div class="botbar"><button class="obtn chk" id="gBack">BACK</button><div class="cash panel"><span class="lbl">CAREER CASH</span><span class="val" id="cash3">$0</span></div><button class="obtn chk" id="gDone">RACE</button></div>
@@ -568,14 +571,51 @@ function loadGLB(url){if(GLBC[url])return GLBC[url];GLBC[url]=new Promise((res,r
  const w=new THREE.Group();w.add(inner);inner.rotation.y=Math.PI/2;           // models face -X, game trucks face +Z
  let b=new THREE.Box3().setFromObject(w);const sz=b.getSize(new THREE.Vector3()),k=6.5/sz.z;inner.scale.multiplyScalar(k);
  b=new THREE.Box3().setFromObject(w);const c=b.getCenter(new THREE.Vector3());inner.position.x-=c.x;inner.position.z-=c.z;inner.position.y-=b.min.y;
- w.userData.ready=true;res(w)},undefined,e=>{delete GLBC[url];rej(e)})});return GLBC[url]}
+ w.userData.box=new THREE.Box3().setFromObject(w);w.userData.ready=true;res(w)},undefined,e=>{delete GLBC[url];rej(e)})});return GLBC[url]}
 function makeGLBTruck(def){
  const g=new THREE.Group(),ch=new THREE.Group();g.add(ch);g.rotation.order='YXZ';
  const flame=new THREE.Mesh(GEO.flame,MAT.flame);flame.position.set(.6,1.1,-3.3);flame.visible=false;ch.add(flame);const flame2=flame.clone();flame2.position.x=-.55;ch.add(flame2);
  const sf=STIFF[def.stiff]||STIFF.medium;ch.position.y=def.ride||0;
  const m={g,ch,wheels:[],flames:[flame,flame2],ride:def.ride||0,bounceK:sf.bounce,suspK:sf.susp};
- m.ready=loadGLB(def.glb).then(src=>{ch.add(src.clone(true));return m}).catch(()=>m);
+ m.ready=loadGLB(def.glb).then(src=>{ch.add(dressModel(src,def));return m}).catch(e=>{console.error(e);return m});
  return m}
+/* ---------- paint + logos on the 3D models ---------- */
+const HSVF=`vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}
+vec3 hsv2rgb(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}`;
+function paintMat(base,p){const m=base.clone();m.userData={keepMap:true};
+ const u={uHue:{value:(p.hue||0)/360},uSat:{value:p.sat??1},uBri:{value:p.bri??1},uTint:{value:new THREE.Color(p.tint??0xd8262b)},uTintAmt:{value:p.tintAmt||0}};
+ m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uHue,uSat,uBri,uTintAmt;uniform vec3 uTint;\n'+HSVF)
+  .replace('#include <map_fragment>',`#ifdef USE_MAP
+ vec4 texelColor=texture2D(map,vUv);texelColor=mapTexelToLinear(texelColor);
+ vec3 hsv=rgb2hsv(texelColor.rgb);float msk=smoothstep(.10,.30,hsv.z);
+ hsv.x=fract(hsv.x+uHue);hsv.y=clamp(hsv.y*uSat,0.,1.);vec3 c=hsv2rgb(hsv)*uBri;
+ float l=dot(texelColor.rgb,vec3(.3,.59,.11));vec3 solid=uTint*(l*1.35+.18);c=mix(c,solid,uTintAmt*smoothstep(.1,.28,l));
+ texelColor.rgb=mix(texelColor.rgb,c,msk);diffuseColor*=texelColor;
+#endif`)};
+ m.customProgramCacheKey=()=>'truckpaint';return m}
+const DTEX={};
+function decalTex(id,flip){const key=id+(flip?'f':'');if(DTEX[key])return DTEX[key];const im=IMGS[id];if(!imgReady(im))return null;
+ const t=im instanceof HTMLCanvasElement?new THREE.CanvasTexture(im):new THREE.Texture(im);t.needsUpdate=true;t.anisotropy=4;
+ if(flip){t.wrapS=THREE.RepeatWrapping;t.repeat.x=-1;t.offset.x=1}return DTEX[key]=t}
+const SPOTS={left:'LEFT SIDE',right:'RIGHT SIDE',both:'BOTH SIDES',hood:'HOOD',roof:'ROOF'};
+function spotArea(sp,bx){const L=bx.max.z-bx.min.z,H=bx.max.y-bx.min.y,Wd=bx.max.x-bx.min.x;
+ return sp==='hood'?{w:Wd*.75,h:L*.25}:sp==='roof'?{w:Wd*.62,h:L*.2}:{w:L*.72,h:H*.42}}
+function addLogos(model,def){const LG=def.logos||[];if(!LG.length||!THREE.DecalGeometry)return;
+ model.updateMatrixWorld(true);const bx=model.userData.box,meshes=[];model.traverse(o=>{if(o.isMesh&&!o.userData.decal)meshes.push(o)});
+ const V=(x,y,z)=>new THREE.Vector3(x,y,z),L=bx.max.z,H0=bx.min.y,H1=bx.max.y,HW=bx.max.x;
+ for(const d of LG){const tex=decalTex(d.id,d.f);if(!tex)continue;const[iw,ih]=imgSize(IMGS[d.id]);const w=d.w,h=w*ih/iw,rot=(d.r||0)*Math.PI/180;
+  for(const sp of d.spot==='both'?['left','right']:[d.spot||'both']){let pos,ori,size;
+   if(sp==='left'){pos=V(HW-.35,H0+(H1-H0)*d.v,d.u*L*.8);ori=new THREE.Euler(0,Math.PI/2,rot);size=V(w,h,1.6)}
+   else if(sp==='right'){pos=V(-HW+.35,H0+(H1-H0)*d.v,d.u*L*.8);ori=new THREE.Euler(0,-Math.PI/2,rot);size=V(w,h,1.6)}
+   else if(sp==='hood'){pos=V((d.v-.5)*HW*1.4,H1,L*(.52+.3*d.u));ori=new THREE.Euler(-Math.PI/2,0,rot);size=V(w,h,(H1-H0)*1.3)}
+   else{pos=V((d.v-.5)*HW*1.2,H1,L*(-.1+.25*d.u));ori=new THREE.Euler(-Math.PI/2,0,rot);size=V(w,h,1.4)}
+   const mat=new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,roughness:.4,metalness:.1});mat.userData.keepMap=true;
+   for(const me of meshes){const gg=new THREE.DecalGeometry(me,pos,ori,size);if(!gg.attributes.position.count){gg.dispose();continue}const dm=new THREE.Mesh(gg,mat);dm.userData.decal=true;dm.renderOrder=2;model.add(dm)}}}}
+function dressModel(src,def){const o=src.clone(true);o.userData.box=src.userData.box;const P=def.paint;
+ if(P&&(P.hue||P.tintAmt||(P.sat??1)!==1||(P.bri??1)!==1))o.traverse(x=>{if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(mm=>paintMat(mm,P)):paintMat(x.material,P)});
+ addLogos(o,def);return o}
+
 function preloadTrucks(){return Promise.all(TRUCKS.map(t=>loadGLB(t.glb).catch(()=>null)))}
 function makeTruck(def){
  if(def.glb&&THREE.GLTFLoader)return makeGLBTruck(def);
@@ -1068,6 +1108,50 @@ function decalBox(d){const im=IMGS[d.id];if(!imgReady(im))return{w:d.w,h:d.w};co
 function fitDecal(d){const{w,h}=decalBox(d),ar=h/w,bw=5.2,bh=.84;d.w=Math.min(bw,bh/ar);d.z=0;d.y=1.34;d.r=0}
 
 /* ---------- garage screen ---------- */
+let selLogo=-1;
+function rangeRow(label,id,min,max,step,val,lo='',hi=''){return`<div class="glab">${label}</div><div class="grange">${lo?`<span>${lo}</span>`:''}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">${hi?`<span>${hi}</span>`:''}</div>`}
+function renderGLBTab(d,i){const b=$('#gbody');
+ if(gTab==='paint'){const P=Object.assign({hue:0,sat:1,bri:1,tint:0xd8262b,tintAmt:0},d.paint||{});
+  b.innerHTML=rangeRow('COLOR SHIFT','pHue',0,360,2,P.hue,'','')+
+   `<div class="hueBar"></div>`+rangeRow('COLOR STRENGTH','pSat',0,2,.05,P.sat,'GRAY','BOLD')+rangeRow('BRIGHTNESS','pBri',.5,1.6,.05,P.bri,'DARK','BRIGHT')+
+   `<div class="glab">REPAINT COLOR</div><div class="sw">${SWATCH.map(c=>`<i style="background:${hex(c)}" data-c="${c}" class="${c===P.tint?'on':''}"></i>`).join('')}<label class="cust" style="background:${hex(P.tint)}">+<input type="color" id="pTintC" value="${hex(P.tint)}"></label></div>`+
+   rangeRow('REPAINT AMOUNT','pAmt',0,1,.05,P.tintAmt,'ORIGINAL','FULL')+`<div class="gbtns"><button class="obtn sm chk" id="pReset">RESET PAINT</button></div>`;
+  const setP=q=>{setCustom(i,{paint:Object.assign({},truckDef(i).paint||{},q)});refreshTruck()};
+  $('#pHue').oninput=e=>setP({hue:+e.target.value});$('#pSat').oninput=e=>setP({sat:+e.target.value});$('#pBri').oninput=e=>setP({bri:+e.target.value});$('#pAmt').oninput=e=>setP({tintAmt:+e.target.value});
+  b.querySelectorAll('.sw i').forEach(e=>e.onclick=()=>{const q={tint:+e.dataset.c};if(!(truckDef(i).paint||{}).tintAmt)q.tintAmt=.85;setP(q);renderTab()});
+  $('#pTintC').oninput=e=>{const q={tint:parseInt(e.target.value.slice(1),16)};if(!(truckDef(i).paint||{}).tintAmt)q.tintAmt=.85;e.target.parentElement.style.background=e.target.value;setP(q)};
+  $('#pReset').onclick=()=>{const c=CUSTOM[i]||{};delete c.paint;CUSTOM[i]=c;store.set('custom',CUSTOM);renderTab();refreshTruck()};return}
+ // logos
+ const LG=d.logos||[],sel=LG[selLogo];
+ b.innerHTML=`<div class="glab">YOUR LOGOS ON THIS TRUCK</div>${LG.length?`<div class="stk">${LG.map((l,k)=>`<button class="sth lg ${k===selLogo?'on':''}" data-k="${k}" style="background-image:url(${thumb(l.id)})"></button>`).join('')}</div>`:'<div class="ginfo">No logos yet — upload your own picture or tap one below.</div>'}
+  ${sel?`<div class="glab">PLACE IT ON</div><div class="seg gseg">${Object.entries(SPOTS).map(([k,n])=>`<button data-spot="${k}" class="${(sel.spot||'both')===k?'on':''}">${n}</button>`).join('')}</div>
+   ${rangeRow('MOVE','lU',-1,1,.02,sel.u,'BACK','FRONT')}${rangeRow(sel.spot==='hood'||sel.spot==='roof'?'SIDE TO SIDE':'UP / DOWN','lV',0,1,.02,sel.v,sel.spot==='hood'||sel.spot==='roof'?'RIGHT':'LOW',sel.spot==='hood'||sel.spot==='roof'?'LEFT':'HIGH')}
+   ${rangeRow('SIZE','lW',.2,5,.05,sel.w)}${rangeRow('ROTATE','lR',-180,180,5,sel.r||0)}
+   <div class="gbtns"><button class="obtn sm chk" id="lFit">FIT</button><button class="obtn sm chk" id="lFlip">FLIP</button><button class="obtn sm chk" id="lDel">DELETE</button></div>`:''}
+  <div class="gbtns"><label class="obtn sm chk upl">UPLOAD YOUR LOGO<input type="file" id="gFile" accept="image/*"></label></div><div class="ginfo" id="upMsg"></div>
+  <div class="glab">STICKER LIBRARY</div><div class="stk">${BUILTIN.concat(Object.keys(STICKERS)).map(id=>`<button class="sth lib" data-id="${id}" style="background-image:url(${thumb(id)})">${id[0]==='u'?'<b class="rm" data-rm="'+id+'">×</b>':''}</button>`).join('')}</div>`;
+ const logos=()=>JSON.parse(JSON.stringify(truckDef(i).logos||[])),save=a=>{setCustom(i,{logos:a});refreshTruck()};
+ const fit=l=>{const src=GLBC[truckDef(i).glb];const im=IMGS[l.id];const[iw,ih]=imgReady(im)?imgSize(im):[1,1];const box=garage.truck&&garage.truck.ch.children.find(c=>c.userData.box);
+  const A=box?spotArea(l.spot||'both',box.userData.box):{w:4,h:.9};l.w=+Math.min(A.w,A.h*iw/ih).toFixed(2);l.u=l.spot==='hood'||l.spot==='roof'?0:-.05;l.v=l.spot==='hood'||l.spot==='roof'?.5:.42;l.r=0};
+ const add=id=>{const a=logos(),l={id,spot:'both',u:-.05,v:.42,w:1.4,r:0};a.push(l);selLogo=a.length-1;save(a);renderTab()};
+ b.querySelectorAll('.sth.lg').forEach(e=>e.onclick=()=>{selLogo=+e.dataset.k;renderTab()});
+ b.querySelectorAll('.sth.lib').forEach(e=>e.onclick=ev=>{if(ev.target.dataset.rm){const id=ev.target.dataset.rm;delete STICKERS[id];saveStickers();
+   for(const k in CUSTOM){if(CUSTOM[k].logos)CUSTOM[k].logos=CUSTOM[k].logos.filter(l=>l.id!==id)}store.set('custom',CUSTOM);selLogo=-1;renderTab();refreshTruck();return}add(e.dataset.id)});
+ const f=$('#gFile');f.onchange=()=>{const file=f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+   const M=512,sc=Math.min(1,M/Math.max(im.width,im.height)),[c,x]=cvs(Math.max(1,Math.round(im.width*sc)),Math.max(1,Math.round(im.height*sc)));x.drawImage(im,0,0,c.width,c.height);
+   const id='u'+Date.now();STICKERS[id]=c.toDataURL('image/png');if(!saveStickers()){delete STICKERS[id];$('#upMsg').textContent='Storage is full – delete an old upload (×) and try again.';return}
+   IMGS[id]=c;const a=logos(),l={id,spot:'both',u:0,v:.42,w:1.4,r:0};fit(l);a.push(l);selLogo=a.length-1;save(a);renderTab()};im.src=rd.result};rd.readAsDataURL(file)};
+ if(!sel)return;const upd=q=>{const a=logos();Object.assign(a[selLogo],q);save(a)};
+ b.querySelectorAll('[data-spot]').forEach(e=>e.onclick=()=>{const a=logos();a[selLogo].spot=e.dataset.spot;fit(a[selLogo]);save(a);renderTab()});
+ $('#lU').oninput=e=>upd({u:+e.target.value});$('#lV').oninput=e=>upd({v:+e.target.value});$('#lW').oninput=e=>upd({w:+e.target.value});$('#lR').oninput=e=>upd({r:+e.target.value});
+ $('#lFit').onclick=()=>{const a=logos();fit(a[selLogo]);save(a);renderTab()};
+ $('#lFlip').onclick=()=>{const a=logos();a[selLogo].f=!a[selLogo].f;save(a)};
+ $('#lDel').onclick=()=>{const a=logos();a.splice(selLogo,1);selLogo=-1;save(a);renderTab()};
+}
+function thumb(id){const im=IMGS[id];return im instanceof HTMLCanvasElement?im.toDataURL():STICKERS[id]||''}
+function garageFocus(){if(gTab!=='stickers'||!garageOn())return null;const l=(truckDef(settings.truck).logos||[])[selLogo];if(!l)return null;
+ const sp=l.spot||'both';return sp==='right'?Math.PI/2:sp==='hood'?0:sp==='roof'?Math.PI/5:-Math.PI/2}
+
 let gTab='up',selDecal=-1,rtPending=false,gDrag=null;
 function garageOn(){return!$('#garage').classList.contains('hide')}
 function refreshTruck(){if(rtPending)return;rtPending=true;setTimeout(()=>{rtPending=false;setGarageTruck(settings.truck,true);if(gTab==='stickers')drawSCan()},120)}
@@ -1075,6 +1159,7 @@ function openGarage(){showScreen('garage');updCash();$('#gname').textContent=TRU
 function colorRow(label,key,val){return`<div class="glab">${label}</div><div class="sw">${SWATCH.map(c=>`<i style="background:${hex(c)}" data-k="${key}" data-c="${c}" class="${c===val?'on':''}"></i>`).join('')}<label class="cust" style="background:${hex(val)}" title="Custom color">+<input type="color" value="${hex(val)}" data-k="${key}"></label></div>`}
 function segRow(label,key,opts,val){return`<div class="glab">${label}</div><div class="seg gseg">${opts.map(([v,n])=>`<button data-k="${key}" data-v="${v}" class="${v===val?'on':''}">${n}</button>`).join('')}</div>`}
 function renderTab(){const d=truckDef(settings.truck),i=settings.truck,b=$('#gbody');$$('.gtabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===gTab));
+ if(d.glb&&(gTab==='paint'||gTab==='stickers')){renderGLBTab(d,i);return}
  if(gTab==='paint'){b.innerHTML=colorRow('BODY COLOR','color',d.color)+colorRow('ACCENT COLOR','acc2',d.acc2)+colorRow('STRIPE COLOR','stripe',d.stripe!=null?d.stripe:0x15171b)+
   segRow('PATTERN','style',[['swoosh','SWOOSH'],['split','SPLIT'],['splash','SPLASH'],['chevron','CHEVRON'],['clean','CLEAN']],d.style)+
   `<div class="glab">DOOR NAME</div><input class="gin" id="gDoor" maxlength="12" value="${(d.door!=null?d.door:d.name.split(' ')[1]).replace(/"/g,'')}">`+
@@ -1209,11 +1294,11 @@ function buildGarage(){
  // reflections on paint/chrome from this room
  garage={s,plat:turn,turnR,truck:null,cur:-1};
 }
-function disposeTruck(m){const shared=new Set(Object.values(MAT)),rims=new Set(Object.values(RIMC));m.g.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>{if(shared.has(mt)||mt.userData.shared)return;if(mt.map&&!rims.has(mt.map))mt.map.dispose();mt.dispose()})})}
+function disposeTruck(m){const shared=new Set(Object.values(MAT)),rims=new Set(Object.values(RIMC));m.g.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>{if(shared.has(mt)||mt.userData.shared)return;if(mt.map&&!rims.has(mt.map)&&!mt.userData.keepMap)mt.map.dispose();mt.dispose()})})}
 function setGarageTruck(i,force){if(!force&&garage.cur===i)return;garage.cur=i;if(garage.truck){garage.plat.remove(garage.truck.g);disposeTruck(garage.truck)}const m=makeTruck(truckDef(i));m.g.position.y=.48;garage.plat.add(m.g);garage.truck=m;
  garage.turnR.clear();(m.ready||Promise.resolve()).then(()=>{if(garage.truck!==m)return;garage.turnR.clear();garage.turnR.add(m.g.clone())})}
 let gSpin=null;
-function renderGarage(dt){if(!gSpin)garage.plat.rotation.y+=dt*.5;garage.turnR.rotation.y=garage.plat.rotation.y;const sel=!$('#select').classList.contains('hide'),go=garageOn();
+function renderGarage(dt){const fcs=garageFocus();if(fcs!==null&&!gSpin){const cur=garage.plat.rotation.y;garage.plat.rotation.y=cur+wrapA(fcs-cur)*Math.min(1,dt*4)}else if(!gSpin)garage.plat.rotation.y+=dt*.5;garage.turnR.rotation.y=garage.plat.rotation.y;const sel=!$('#select').classList.contains('hide'),go=garageOn();
  const w=innerWidth/innerHeight;const z=w<1?20:14;camera.position.set(0,sel?6:go?6:5.6,sel?z:go?z+2:z+2);camera.lookAt(0,sel?2.2:go?1.8:2.2,0);
  if(go){const r=$('.gpanel').getBoundingClientRect();if(w>=1)camera.setViewOffset(innerWidth,innerHeight,(innerWidth-r.left)/2,0,innerWidth,innerHeight);else camera.setViewOffset(innerWidth,innerHeight,0,(innerHeight-r.top)/2-20,innerWidth,innerHeight)}else camera.clearViewOffset();
  renderer.render(garage.s,camera);if(go)camera.clearViewOffset()}
@@ -1244,7 +1329,7 @@ $('#bSettings').onclick=()=>{openSettings('title')};
 $('#prevT').onclick=()=>{settings.truck=(settings.truck+TRUCKS.length-1)%TRUCKS.length;saveSettings();buildSelect()};
 $('#nextT').onclick=()=>{settings.truck=(settings.truck+1)%TRUCKS.length;saveSettings();buildSelect()};
 $('#selMenu').onclick=goMenu;$('#selGarage').onclick=openGarage;$('#gBack').onclick=()=>{buildSelect();showScreen('select')};$('#gDone').onclick=()=>{buildTracks();showScreen('tracks')};
-$$('.gtabs button').forEach(b=>b.onclick=()=>{gTab=b.dataset.t;selDecal=-1;renderTab()});$('#selGo').onclick=()=>{buildTracks();showScreen('tracks')};
+$$('.gtabs button').forEach(b=>b.onclick=()=>{gTab=b.dataset.t;selDecal=-1;selLogo=-1;renderTab()});$('#selGo').onclick=()=>{buildTracks();showScreen('tracks')};
 $('#trBack').onclick=()=>{buildSelect();showScreen('select')};
 $('#lapM').onclick=()=>{settings.laps=Math.max(1,settings.laps-1);saveSettings();$('#lapV').textContent=settings.laps+' LAPS'};
 $('#lapP').onclick=()=>{settings.laps=Math.min(10,settings.laps+1);saveSettings();$('#lapV').textContent=settings.laps+' LAPS'};
