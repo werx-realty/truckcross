@@ -442,12 +442,24 @@ addEventListener('resize',onResize);
 
 /* ================= TEXTURES ================= */
 function cvs(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]}
+function dirtTex(){const S=512,[c,x]=cvs(S,S),[cb,xb]=cvs(S,S);const R=Math.random;
+ x.fillStyle='#e9e2d8';x.fillRect(0,0,S,S);xb.fillStyle='#808080';xb.fillRect(0,0,S,S);
+ const wrap=(f,px,py,r)=>{for(const ox of[-S,0,S])for(const oy of[-S,0,S])if(Math.abs(px+ox-S/2)<S/2+r&&Math.abs(py+oy-S/2)<S/2+r)f(px+ox,py+oy)};
+ for(let i=0;i<70;i++){const px=R()*S,py=R()*S,r=20+R()*60,d=R()<.55;wrap((X,Y)=>{const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,d?'rgba(70,45,25,.16)':'rgba(255,245,225,.14)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(X-r,Y-r,r*2,r*2)},px,py,r)}
+ for(let i=0;i<5;i++){const px=R()*S,w=7+R()*6;for(const ox of[-S,0,S]){x.fillStyle='rgba(60,38,22,.13)';x.fillRect(px+ox,0,w,S);xb.fillStyle='rgba(0,0,0,.25)';xb.fillRect(px+ox,0,w,S);
+  for(let y=0;y<S;y+=4){x.fillStyle='rgba(40,25,12,.10)';x.fillRect(px+ox,y,w,1.5);xb.fillStyle='rgba(0,0,0,.25)';xb.fillRect(px+ox,y,w,1.5)}}}
+ for(let i=0;i<26000;i++){const px=R()*S,py=R()*S,r=R()*1.8+.4,v=R();x.fillStyle=v<.5?`rgba(50,32,18,${R()*.28})`:`rgba(255,250,240,${R()*.22})`;x.fillRect(px,py,r,r);xb.fillStyle=v<.5?'rgba(0,0,0,.35)':'rgba(255,255,255,.3)';xb.fillRect(px,py,r,r)}
+ for(let i=0;i<900;i++){const px=R()*S,py=R()*S,r=1.5+R()*4.5;wrap((X,Y)=>{x.fillStyle='rgba(45,28,15,.35)';x.beginPath();x.ellipse(X+1,Y+1.2,r,r*.75,R()*3,0,7);x.fill();x.fillStyle=`rgba(${200+R()*40|0},${175+R()*35|0},${145+R()*30|0},.9)`;x.beginPath();x.ellipse(X,Y,r,r*.75,R()*3,0,7);x.fill();
+  xb.fillStyle='#fff';xb.beginPath();xb.ellipse(X,Y,r,r*.75,0,0,7);xb.fill()},px,py,r)}
+ for(let i=0;i<350;i++){const px=R()*S,py=R()*S,r=1+R()*2.2,gr=150+R()*80|0;wrap((X,Y)=>{x.fillStyle=`rgb(${gr},${gr-6},${gr-14})`;x.beginPath();x.arc(X,Y,r,0,7);x.fill();x.fillStyle='rgba(255,255,255,.5)';x.fillRect(X-r*.4,Y-r*.5,r*.6,r*.4);xb.fillStyle='#fff';xb.beginPath();xb.arc(X,Y,r,0,7);xb.fill()},px,py,r)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;
+ TEX.dirtB=new THREE.CanvasTexture(cb);TEX.dirtB.wrapS=TEX.dirtB.wrapT=THREE.RepeatWrapping;return t}
 function noiseTex(base,amt,size=256,dots=12000){const[c,x]=cvs(size,size);x.fillStyle=base;x.fillRect(0,0,size,size);
  for(let i=0;i<dots;i++){const d=Math.random()<.5;x.fillStyle=d?`rgba(0,0,0,${Math.random()*amt})`:`rgba(255,255,255,${Math.random()*amt*.7})`;const r=Math.random()*2.4+.4;x.fillRect(Math.random()*size,Math.random()*size,r,r)}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
 const TEX={};
 function makeTextures(){
- TEX.dirt=noiseTex('#ffffff',.28);
+ TEX.dirt=dirtTex();TEX.dirtBump=TEX.dirtB;
  TEX.floor=noiseTex('#ffffff',.18,256,6000);
  {const[c,x]=cvs(1024,128);const P=[['#1d63c8','DIRT TROPHY','#fff'],['#15181e','SUPERCROSS','#ff7a2a'],['#f2f2f2','TRUCK SERIES','#1d63c8'],['#0f3f86','FULL SEND','#ffd21a']];
   P.forEach((p,i)=>{x.fillStyle=p[0];x.fillRect(i*256,0,256,128);x.fillStyle=p[2];x.font='bold 44px Impact, Arial Black, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(p[1],i*256+128,66)});
@@ -725,11 +737,12 @@ function buildTrackMesh(sc){
   let y=edge?-.04:hAt(i,0,clamp(lat,-hw-1.4,hw+1.4))+.02;
   pos[o*3]=T.cx[i]+T.nx[i]*lat;pos[o*3+1]=y;pos[o*3+2]=T.cz[i]+T.nz[i]*lat;
   const sl=Math.abs(T.h[(i+1)%N]-T.h[(i-1+N)%N]);const rut=Math.exp(-((Math.abs(lat)-2.4)**2)/1.2)*.12;
-  const v=(1-sl*.18-rut)*(.92+Math.random()*.12)*(edge?.85:1);
-  col[o*3]=base[0]*v;col[o*3+1]=base[1]*v;col[o*3+2]=base[2]*v;uv[o*2]=lat/5;uv[o*2+1]=i*T.ds/5}
+  const px=pos[o*3],pz=pos[o*3+2],pn=Math.sin(px*.07+Math.sin(pz*.05)*2)*Math.cos(pz*.06-px*.02),pm=Math.sin(px*.21+pz*.17)*Math.sin(pz*.23-px*.11);
+  const v=(1-sl*.12-rut*1.3+pn*.09+pm*.04)*(.95+Math.random()*.07)*(edge?.82:1);
+  col[o*3]=base[0]*v;col[o*3+1]=base[1]*v;col[o*3+2]=base[2]*v;uv[o*2]=lat/7;uv[o*2+1]=i*T.ds/7}
  const idx=[];for(let i=0;i<N;i++){const n=(i+1)%N;for(let j=0;j<M-1;j++){const a=i*M+j,b=a+1,c=n*M+j,d=c+1;idx.push(a,b,c,b,d,c)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.dirt,roughness:.97}));sc.add(m);
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.dirt,bumpMap:TEX.dirtB,bumpScale:.06,roughness:1}));sc.add(m);
  // tuff block barriers
  const geo=new THREE.CylinderGeometry(.5,.5,1.95,10);geo.rotateX(Math.PI/2);
  const step=Math.max(1,Math.round(2/T.ds)),cnt=Math.ceil(N/step)*2;
@@ -752,7 +765,7 @@ function buildVenue(sc){
  const indoor=T.def.theme==='indoor';
  const plane=(pw,pd,mat,y)=>{const m=new THREE.Mesh(GEO.plane,mat);m.scale.set(pw,pd,1);m.rotation.x=-Math.PI/2;m.position.set(mx,y,mz);sc.add(m);return m};
  const dirtM=new THREE.MeshStandardMaterial({color:indoor?0x5a3d28:0xb48d62,map:TEX.floor,roughness:1});
- const tf=TEX.floor.clone();tf.needsUpdate=true;tf.repeat.set(w/10,d/10);dirtM.map=tf;
+ const tf=TEX.dirt.clone();tf.needsUpdate=true;tf.repeat.set(w/9,d/9);dirtM.map=tf;const tb=TEX.dirtB.clone();tb.needsUpdate=true;tb.repeat.copy(tf.repeat);dirtM.bumpMap=tb;dirtM.bumpScale=.05;dirtM.color.multiplyScalar(.92);
  plane(w,d,dirtM,-.06);
  if(indoor){
   sc.background=new THREE.Color(0x06080e);sc.fog=new THREE.Fog(0x06080e,220,560);
@@ -848,9 +861,11 @@ function playerInput(t){
  let ks=0;if(keys.left)ks+=1;if(keys.right)ks-=1;
  joy.sx=lerp(joy.sx||0,joy.x,.1);joy.sy=lerp(joy.sy||0,joy.y,.1);const mag=Math.hypot(joy.x,joy.y);
  if(joy.on){
-  if(settings.steer==='point'&&mag>.22){
-   const y=cam.yaw,fx=Math.sin(y),fz=Math.cos(y),rx=-Math.cos(y),rz=Math.sin(y);
-   const dx=fx*joy.sy+rx*joy.sx,dz=fz*joy.sy+rz*joy.sx;inp.th=Math.atan2(dx,dz);
+  if(settings.steer==='point'){
+   if(mag>.3){const y=cam.yaw,fx=Math.sin(y),fz=Math.cos(y),rx=-Math.cos(y),rz=Math.sin(y);
+    const raw=Math.atan2(fx*joy.y+rx*joy.x,fz*joy.y+rz*joy.x);
+    joy.th=joy.th===undefined?raw:joy.th+wrapA(raw-joy.th)*clamp(.12+.25*(mag-.3),.12,.3);inp.th=joy.th}
+   else{joy.th=undefined;inp.steer=0}
   }else{ // steering wheel: left/right amount = how much you turn, centre = straight
    const dz=.07,ax=Math.abs(joy.sx),v=ax<dz?0:Math.min(1,(ax-dz)/(.9-dz)),curve=clamp(2.4-1.2*sensK(),.6,2.4);
    inp.steer=-Math.sign(joy.sx)*Math.pow(v,curve);if(joy.sy<-.85&&ax<.45)inp.brake=Math.max(inp.brake,.8)}
@@ -877,15 +892,17 @@ function aiInput(t,dt){
 function physicsStep(t,inp,dt){
  const st=t.st;let steer=inp.steer||0,brake=inp.brake||0,thr=inp.throttle||0;
  const H=t.isPlayer?HANDLING[settings.grip]||HANDLING.normal:HANDLING.normal,S=t.isPlayer?STEERSPD[settings.steerSpd]||STEERSPD.medium:STEERSPD.medium;
- if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);steer=clamp(diff*(t.isPlayer?S.gain*sensK():2.4),-1,1);if(t.isPlayer&&Math.abs(diff)<.06)steer=0;if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
+ let pdiff=null;if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);if(t.isPlayer){pdiff=diff;steer=clamp(diff*2.2,-1,1)}else steer=clamp(diff*2.4,-1,1);if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
  const press=!!inp.nitro&&!t.nitroPrev;t.nitroPrev=!!inp.nitro;
  const nm=t.nitroMul||1;if(press&&t.bottles>0&&t.nitroT<=0){t.bottles--;t.nitroT=NITRO_TIME*nm;t.speed=Math.max(t.speed,0)+16*nm;t.vx+=Math.sin(t.heading)*16*nm;t.vz+=Math.cos(t.heading)*16*nm;t.boostT=.5;if(t.isPlayer)Snd.beep(220,.25,.06)}
  t.nitroT=Math.max(0,t.nitroT-dt);t.nitroOn=t.nitroT>0;t.nitro=t.nitroT/(NITRO_TIME*nm)*100;
  t.boostT=Math.max(0,(t.boostT||0)-dt);
  const max=st.max*(t.nitroOn?1.5:1),g=t.onGround;
  const sf=clamp(Math.abs(t.speed)/9,0,1)*(1-.3*clamp(t.speed/st.max,0,1));
- if(t.isPlayer){t.steerSm=lerp(t.steerSm||0,steer,clamp(dt*S.smooth,0,1));steer=t.steerSm}
- t.heading+=steer*st.turn*S.turn*(t.isPlayer?.18+.82*sensK():1)*sf*dt*(g?1:.45)*(t.speed<0?-1:1);t.steerVis=steer;
+ if(t.isPlayer&&pdiff===null){t.steerSm=lerp(t.steerSm||0,steer,clamp(dt*S.smooth,0,1));steer=t.steerSm}else if(t.isPlayer)t.steerSm=steer;
+ let dh=steer*st.turn*S.turn*(t.isPlayer?.18+.82*sensK():1)*sf*dt*(g?1:.45)*(t.speed<0?-1:1);
+ if(pdiff!==null&&t.speed>=0&&Math.abs(dh)>Math.abs(pdiff))dh=pdiff;
+ t.heading+=dh;t.steerVis=lerp(t.steerVis||0,steer,clamp(dt*8,0,1));
  if(g){
   if(brake>0){if(t.speed>.5)t.speed-=brake*50*dt;else t.speed=Math.max(-9,t.speed-brake*14*dt)}
   else if(thr>0){if(t.speed<0)t.speed+=thr*35*dt;else t.speed+=thr*st.acc*(t.nitroOn?3.2:1)*Math.max(0,1-t.speed/max)*dt}
@@ -908,7 +925,8 @@ function physicsStep(t,inp,dt){
   let vyG=(gh-t.lastG)/dt;const hs=Math.max(1,Math.hypot(t.vx,t.vz));if(vyG/hs>.8){vyG=hs*.8;t.speed*=.99}
   if(!g){const imp=t.vy-vyG;if(imp<-12){t.susp=Math.min(1,-imp/32);for(let q=0;q<8;q++)race.dust.spawn(t.x+(Math.random()-.5)*3,gh+.4,t.z+(Math.random()-.5)*3,(Math.random()-.5)*8,Math.random()*3,(Math.random()-.5)*8,2.4,1.1)}if(vyG>5){t.speed*=(t.land||.85);t.cased=(t.cased||0)+1}t.lands=(t.lands||0)+1}
   t.y=gh;t.vy=Math.min(vyG,40);t.onGround=true;t.air=0;
- }else{t.onGround=false;t.air+=dt}
+ }else if(g&&t.y-gh<.45&&t.vy<7){const vyG=(gh-t.lastG)/dt;t.y=gh;t.vy=vyG;t.onGround=true;t.air=0}
+ else{t.onGround=false;t.air+=dt}
  t.lastG=gh;
 }
 function collide(){const ts=race.trucks;
@@ -956,16 +974,16 @@ function updatePickups(dt){if(state!=='race'&&state!=='finished')return;
 function updateTruckVis(t,dt){
  const m=t.mesh,fx=Math.sin(t.heading),fz=Math.cos(t.heading);
  let tp,tr;
- if(t.onGround){const ga=ground(t.x+fx*1.6,t.z+fz*1.6,t.idx),gb=ground(t.x-fx*1.6,t.z-fz*1.6,t.idx);tp=Math.atan2(ga-gb,3.2);
+ if(t.onGround){const ga=ground(t.x+fx*2.4,t.z+fz*2.4,t.idx),gb=ground(t.x-fx*2.4,t.z-fz*2.4,t.idx);tp=Math.atan2(ga-gb,4.8);
   const gl=ground(t.x+fz*1.2,t.z-fx*1.2,t.idx),gr=ground(t.x-fz*1.2,t.z+fx*1.2,t.idx);tr=Math.atan2(gl-gr,2.4)+t.steerVis*.05*clamp(t.speed/30,0,1);
-  t.pitch=lerp(t.pitch,tp,clamp(dt*7,0,1));t.roll=lerp(t.roll,clamp(tr,-.25,.25),clamp(dt*5,0,1))}
+  t.pitch=lerp(t.pitch,tp,clamp(dt*4,0,1));t.roll=lerp(t.roll,clamp(tr,-.15,.15),clamp(dt*3,0,1))}
  else{tp=Math.atan2(t.vy,Math.max(10,Math.abs(t.speed)))*.6;t.pitch=lerp(t.pitch,tp,clamp(dt*2.5,0,1));t.roll=lerp(t.roll,0,clamp(dt*2,0,1))}
  const a=race&&(state==='race'||state==='finished')&&t.px!==undefined?clamp(race.acc/STEP,0,1):1;
  t.rx=t.px===undefined?t.x:lerp(t.px,t.x,a);t.ry=t.py===undefined?t.y:lerp(t.py,t.y,a);t.rz=t.pz===undefined?t.z:lerp(t.pz,t.z,a);const rh=t.ph===undefined?t.heading:t.ph+wrapA(t.heading-t.ph)*a;
  t.vh=t.vh===undefined?rh:t.vh+wrapA(rh-t.vh)*clamp(dt*20,0,1);
  m.g.position.set(t.rx,t.ry,t.rz);m.g.rotation.set(-t.pitch,t.vh,t.roll,'YXZ');
  t.susp=Math.max(0,t.susp-dt*3);const bounce=0;
- m.ch.position.y=(m.ride||0)-t.susp*.35*(m.suspK||1)+bounce*(m.bounceK||1);
+ m.ch.position.y=(m.ride||0)-t.susp*.15*(m.suspK||1)+bounce*(m.bounceK||1);
  const spin=t.speed*dt/.66;for(const w of m.wheels){w.s.rotation.x+=spin;w.g.rotation.y=w.front?t.steerVis*.45:0;w.g.position.y=lerp(w.g.position.y,t.onGround?w.by:w.by-.22,clamp(dt*8,0,1))}
  for(const f of m.flames){f.visible=t.nitroOn;if(t.nitroOn)f.scale.set(1.3,1.3,(t.boostT>0?1.6:.8)+Math.random()*.7)}
  const gh=t.lastG,hgt=Math.max(0,t.y-gh);t.blob.position.set(t.rx,gh+.08,t.rz);t.blob.rotation.z=-t.heading;const s=1/(1+hgt*.12);t.blob.scale.set(4.2*s,6*s,1);t.blob.material.opacity=s;
@@ -1018,7 +1036,7 @@ const joyEl=$('#joy');
 function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,R=r.width*.36;
  let x=(e.clientX-cx)/R,y=-(e.clientY-cy)/R;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}joy.x=x;joy.y=y;
  $('#knob').style.transform=`translate(${x*R}px,${-y*R}px)`;const rot=settings.steer==='point'?Math.atan2(x,y):x*1.4;$('#joyArr').style.transform=`rotate(${rot}rad)`;$('#joy .spk').style.transform=settings.steer==='point'?'':`rotate(${x*1.4}rad)`}
-bindCtrl(joyEl,e=>{joy.on=true;joyEl.classList.add('act');joyMove(e)},e=>{if(joy.on)joyMove(e)},()=>{joy.on=false;joy.x=joy.y=0;joy.sx=joy.sy=0;joyEl.classList.remove('act');$('#knob').style.transform='';$('#joy .spk').style.transform='';$('#joyArr').style.transform=''});
+bindCtrl(joyEl,e=>{joy.on=true;joyEl.classList.add('act');joyMove(e)},e=>{if(joy.on)joyMove(e)},()=>{joy.on=false;joy.x=joy.y=0;joy.sx=joy.sy=0;joy.th=undefined;joyEl.classList.remove('act');$('#knob').style.transform='';$('#joy .spk').style.transform='';$('#joyArr').style.transform=''});
 bindCtrl($('#nitro'),()=>{nitroHeld=true},()=>{},()=>{nitroHeld=false});
 bindCtrl($('#brake'),()=>{brakeHeld=true;$('#brake').classList.add('on')},()=>{},()=>{brakeHeld=false;$('#brake').classList.remove('on')});
 function startEdit(from){editing=true;editFrom=from;showScreen(null);$('#ctrl').classList.remove('hide');$('#ctrl').classList.add('edit');$('#editBar').classList.remove('hide');
