@@ -940,7 +940,7 @@ function playerInput(t){
   if(settings.steer==='point'){
    if(mag>.3){const y=cam.yaw,fx=Math.sin(y),fz=Math.cos(y),rx=-Math.cos(y),rz=Math.sin(y);
     const raw=Math.atan2(fx*joy.y+rx*joy.x,fz*joy.y+rz*joy.x);
-    joy.th=joy.th===undefined?raw:joy.th+wrapA(raw-joy.th)*clamp(.12+.25*(mag-.3),.12,.3);inp.th=joy.th}
+    joy.th=raw;inp.th=raw}
    else{joy.th=undefined;inp.steer=0}
   }else{ // steering wheel: left/right amount = how much you turn, centre = straight
    const dz=.07,ax=Math.abs(joy.sx),v=ax<dz?0:Math.min(1,(ax-dz)/(.9-dz)),curve=clamp(2.4-1.2*sensK(),.6,2.4);
@@ -968,7 +968,7 @@ function aiInput(t,dt){
 function physicsStep(t,inp,dt){
  const st=t.st;let steer=inp.steer||0,brake=inp.brake||0,thr=inp.throttle||0;
  const H=t.isPlayer?HANDLING[settings.grip]||HANDLING.normal:HANDLING.normal,S=t.isPlayer?STEERSPD[settings.steerSpd]||STEERSPD.medium:STEERSPD.medium;
- let pdiff=null;if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);if(t.isPlayer){pdiff=diff;steer=clamp(diff*2.2,-1,1)}else steer=clamp(diff*2.4,-1,1);if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
+ let pdiff=null;if(inp.th!==undefined){const diff=wrapA(inp.th-t.heading);if(t.isPlayer){pdiff=diff;steer=clamp(diff*4,-1,1)}else steer=clamp(diff*2.4,-1,1);if(Math.abs(diff)>2.2&&t.speed>8){brake=Math.max(brake,.8);thr=0}}
  const press=!!inp.nitro&&!t.nitroPrev;t.nitroPrev=!!inp.nitro;
  const nm=t.nitroMul||1;if(press&&t.bottles>0&&t.nitroT<=0){t.bottles--;t.nitroT=NITRO_TIME*nm;t.speed=Math.max(t.speed,0)+16*nm;t.vx+=Math.sin(t.heading)*16*nm;t.vz+=Math.cos(t.heading)*16*nm;t.boostT=.5;if(t.isPlayer)Snd.beep(220,.25,.06)}
  t.nitroT=Math.max(0,t.nitroT-dt);t.nitroOn=t.nitroT>0;t.nitro=t.nitroT/(NITRO_TIME*nm)*100;
@@ -976,7 +976,7 @@ function physicsStep(t,inp,dt){
  const max=st.max*(t.nitroOn?1.5:1),g=t.onGround;
  const sf=clamp(Math.abs(t.speed)/9,0,1)*(1-.3*clamp(t.speed/st.max,0,1));
  if(t.isPlayer&&pdiff===null){t.steerSm=lerp(t.steerSm||0,steer,clamp(dt*S.smooth,0,1));steer=t.steerSm}else if(t.isPlayer)t.steerSm=steer;
- let dh=steer*st.turn*S.turn*(t.isPlayer?.18+.82*sensK():1)*sf*dt*(g?1:.45)*(t.speed<0?-1:1);
+ let dh=steer*st.turn*S.turn*(t.isPlayer?.45+.9*sensK():1)*sf*dt*(g?1:.45)*(t.speed<0?-1:1);
  if(pdiff!==null&&t.speed>=0&&Math.abs(dh)>Math.abs(pdiff))dh=pdiff;
  t.heading+=dh;t.steerVis=lerp(t.steerVis||0,steer,clamp(dt*8,0,1));
  if(g){
@@ -1062,7 +1062,7 @@ function updateTruckVis(t,dt){
  t.susp=Math.max(0,t.susp-dt*3);const bounce=0;
  m.ch.position.y=(m.ride||0)-t.susp*.07*(m.suspK||1)+bounce*(m.bounceK||1);
  const spin=t.speed*dt/.66;for(const w of m.wheels){w.s.rotation.x+=spin;w.g.rotation.y=w.front?t.steerVis*.45:0;w.g.position.y=lerp(w.g.position.y,t.onGround?w.by:w.by-.22,clamp(dt*8,0,1))}
- if(m.beam)m.beam.visible=true;for(const f of m.flames){f.visible=t.nitroOn;if(t.nitroOn)f.scale.set(1.3,1.3,(t.boostT>0?1.6:.8)+Math.random()*.7)}
+ for(const f of m.flames){f.visible=t.nitroOn;if(t.nitroOn)f.scale.set(1.3,1.3,(t.boostT>0?1.6:.8)+Math.random()*.7)}
  const gh=t.lastG,hgt=Math.max(0,t.y-gh);t.blob.position.set(t.rx,gh+.08,t.rz);t.blob.rotation.z=-t.heading;const s=1/(1+hgt*.12);t.blob.scale.set(4.2*s,6*s,1);t.blob.material.opacity=s*.55;
  // dust
  if(t.onGround&&Math.abs(t.speed)>8){const rate=(settings.quality==='high'?1:.5)*clamp(Math.abs(t.speed)/30,0,1.4);
