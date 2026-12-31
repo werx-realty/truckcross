@@ -366,7 +366,7 @@ const TRUCKS=[
  {name:'Orange Crusher',num:33,color:0xff8a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/tonka_off_road_trophy_truck.glb'},
  {name:'Slash RC',num:99,color:0xff5a13,acc2:0xffffff,spd:5,acc:5,hdl:5,nit:5,style:'swoosh',rim:0x1d2026,glb:'trucks/traxxas_slash_rc_truck.glb'}
 ];
-const derive=d=>({max:45+d.spd*1.3,acc:25+d.acc*1.9,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
+const derive=d=>({max:54+d.spd*1.3,acc:31+d.acc*1.9,turn:1.9+d.hdl*0.12,grip:4.2+d.hdl*0.5,refill:4+d.nit*0.7,burn:44-d.nit*1.6});
 const MAXLV=10,lvOf=u=>({spd:1+u.spd,acc:1+u.acc,hdl:1+u.hdl,nit:1+u.nit});
 const trackTier=tr=>clamp(1.5+(tr.prize-800)/700*6,1,9);
 function serp(n,sp,xl,xr,rx){const p=[],y0=(n-1)*sp/2;for(let r=0;r<n;r++){const y=y0-r*sp;
@@ -992,7 +992,8 @@ function physicsStep(t,inp,dt){
  const old=t.idx;t.idx=locate(t.x,t.z,t.idx);const i=t.idx;
  const dx=t.x-T.cx[i],dz=t.z-T.cz[i];let lat=dx*T.nx[i]+dz*T.nz[i];const lim=W*.5-1.35;
  if(Math.abs(lat)>lim){const s=Math.sign(lat),over=Math.abs(lat)-lim;t.x-=T.nx[i]*over*s;t.z-=T.nz[i]*over*s;
-  const vn=t.vx*T.nx[i]+t.vz*T.nz[i];if(vn*s>0){t.vx-=T.nx[i]*vn*1.3;t.vz-=T.nz[i]*vn*1.3;t.speed*=1-Math.min(.4,Math.abs(vn)*.01)}lat=lim*s}
+  const vn=t.vx*T.nx[i]+t.vz*T.nz[i];if(vn*s>0){t.vx-=T.nx[i]*vn*1.3;t.vz-=T.nz[i]*vn*1.3;t.speed*=1-Math.min(.25,Math.abs(vn)*.008)}lat=lim*s;
+  const into=(Math.sin(t.heading)*T.nx[i]+Math.cos(t.heading)*T.nz[i])*s;if(into>.1){const tg=Math.atan2(T.tx[i],T.tz[i]);t.heading+=clamp(wrapA(tg-t.heading),-1,1)*dt*(2.5+into*4);if(t.speed<12)t.speed=Math.max(t.speed,0)+dt*10}}
  t.lat=lat;
  let d=t.idx-old;if(d>T.N/2)d-=T.N;if(d<-T.N/2)d+=T.N;t.total+=d;
  const gh=ground(t.x,t.z,t.idx);
@@ -1001,7 +1002,7 @@ function physicsStep(t,inp,dt){
   let vyG=(gh-t.lastG)/dt;const hs=Math.max(1,Math.hypot(t.vx,t.vz));if(vyG/hs>.8){vyG=hs*.8;t.speed*=.99}
   if(!g){const imp=t.vy-vyG;if(imp<-12){t.susp=Math.min(1,-imp/32);for(let q=0;q<8;q++)race.dust.spawn(t.x+(Math.random()-.5)*3,gh+.4,t.z+(Math.random()-.5)*3,(Math.random()-.5)*8,Math.random()*3,(Math.random()-.5)*8,2.4,1.1)}if(vyG>5){t.speed*=(t.land||.85);t.cased=(t.cased||0)+1}t.lands=(t.lands||0)+1}
   t.y=gh;t.vy=Math.min(vyG,40);t.onGround=true;t.air=0;
- }else if(g&&t.y-gh<.45&&t.vy<7){const vyG=(gh-t.lastG)/dt;t.y=gh;t.vy=vyG;t.onGround=true;t.air=0}
+ }else if(g&&t.y-gh<.7&&t.vy<10){const vyG=(gh-t.lastG)/dt;t.y=gh;t.vy=vyG;t.onGround=true;t.air=0}
  else{t.onGround=false;t.air+=dt}
  t.lastG=gh;
 }
@@ -1052,14 +1053,14 @@ function updateTruckVis(t,dt){
  let tp,tr;
  if(t.onGround){const ga=ground(t.x+fx*2.4,t.z+fz*2.4,t.idx),gb=ground(t.x-fx*2.4,t.z-fz*2.4,t.idx);tp=Math.atan2(ga-gb,4.8);
   const gl=ground(t.x+fz*1.2,t.z-fx*1.2,t.idx),gr=ground(t.x-fz*1.2,t.z+fx*1.2,t.idx);tr=Math.atan2(gl-gr,2.4)+t.steerVis*.05*clamp(t.speed/30,0,1);
-  t.pitch=lerp(t.pitch,tp,clamp(dt*4,0,1));t.roll=lerp(t.roll,clamp(tr,-.15,.15),clamp(dt*3,0,1))}
+  t.pitch=lerp(t.pitch,tp,clamp(dt*3,0,1));t.roll=lerp(t.roll,clamp(tr,-.1,.1),clamp(dt*2.5,0,1))}
  else{tp=Math.atan2(t.vy,Math.max(10,Math.abs(t.speed)))*.6;t.pitch=lerp(t.pitch,tp,clamp(dt*2.5,0,1));t.roll=lerp(t.roll,0,clamp(dt*2,0,1))}
  const a=race&&(state==='race'||state==='finished')&&t.px!==undefined?clamp(race.acc/STEP,0,1):1;
  t.rx=t.px===undefined?t.x:lerp(t.px,t.x,a);t.ry=t.py===undefined?t.y:lerp(t.py,t.y,a);t.rz=t.pz===undefined?t.z:lerp(t.pz,t.z,a);const rh=t.ph===undefined?t.heading:t.ph+wrapA(t.heading-t.ph)*a;
  t.vh=t.vh===undefined?rh:t.vh+wrapA(rh-t.vh)*clamp(dt*20,0,1);
  m.g.position.set(t.rx,t.ry,t.rz);m.g.rotation.set(-t.pitch,t.vh,t.roll,'YXZ');
  t.susp=Math.max(0,t.susp-dt*3);const bounce=0;
- m.ch.position.y=(m.ride||0)-t.susp*.15*(m.suspK||1)+bounce*(m.bounceK||1);
+ m.ch.position.y=(m.ride||0)-t.susp*.07*(m.suspK||1)+bounce*(m.bounceK||1);
  const spin=t.speed*dt/.66;for(const w of m.wheels){w.s.rotation.x+=spin;w.g.rotation.y=w.front?t.steerVis*.45:0;w.g.position.y=lerp(w.g.position.y,t.onGround?w.by:w.by-.22,clamp(dt*8,0,1))}
  if(m.beam)m.beam.visible=true;for(const f of m.flames){f.visible=t.nitroOn;if(t.nitroOn)f.scale.set(1.3,1.3,(t.boostT>0?1.6:.8)+Math.random()*.7)}
  const gh=t.lastG,hgt=Math.max(0,t.y-gh);t.blob.position.set(t.rx,gh+.08,t.rz);t.blob.rotation.z=-t.heading;const s=1/(1+hgt*.12);t.blob.scale.set(4.2*s,6*s,1);t.blob.material.opacity=s*.55;
