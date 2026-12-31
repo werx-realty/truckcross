@@ -793,16 +793,16 @@ function buildTrackMesh(sc){
  ribbon(i=>rl[i]*.6,4.5,new THREE.MeshBasicMaterial({map:TEX.skid,color:0x2a2018,transparent:true,opacity:.18,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),.025,22);
  const edM=new THREE.MeshBasicMaterial({map:TEX.edge,color:indoor?0xbdb6aa:0xe2dccd,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
  for(const sd of[-1,1])ribbon(()=>sd*(hw-.55),.42,edM,.035,9);
- // tuff block barriers
- const geo=new THREE.BoxGeometry(1.15,1.15,1.0);{const pa=geo.attributes.position;for(let q=0;q<pa.count;q++){if(pa.getY(q)>0)pa.setX(q,pa.getX(q)*.82)}geo.computeVertexNormals()}
- const step=Math.max(1,Math.round(2/T.ds)),cnt=Math.ceil(N/step)*2;
- const inst=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.55,metalness:.05}),cnt);inst.castShadow=inst.receiveShadow=true;
- const dm=new THREE.Object3D(),cA=new THREE.Color(0xc4161f),cB=new THREE.Color(0xeeeeea);let n=0;
- for(const side of[-1,1])for(let i=0;i<N;i+=step){const lat=side*(hw+.75);
-  dm.position.set(T.cx[i]+T.nx[i]*lat,hAt(i,0,clamp(lat,-hw-1.4,hw+1.4))+.55,T.cz[i]+T.nz[i]*lat);dm.scale.set(1,1,step*T.ds*1.02);
-  const pitch=Math.atan2(T.h[(i+1)%N]-T.h[(i-1+N)%N],2*T.ds);dm.rotation.set(-pitch,Math.atan2(T.tx[i],T.tz[i]),0,'YXZ');dm.updateMatrix();
-  inst.setMatrixAt(n,dm.matrix);inst.setColorAt(n,Math.floor(i/step/2)%2?cA:cB);n++}
- inst.count=n;sc.add(inst);
+ // solid continuous wall, red/white bands
+ {if(!TEX.wallStripe){const[c,x]=cvs(8,256);x.fillStyle='#c4161f';x.fillRect(0,0,8,128);x.fillStyle='#efefeb';x.fillRect(0,128,8,128);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,124,8,4);x.fillRect(0,252,8,4);
+   TEX.wallStripe=new THREE.CanvasTexture(c);TEX.wallStripe.wrapT=THREE.RepeatWrapping;TEX.wallStripe.magFilter=THREE.NearestFilter}
+  const prof=[[-.6,0,0],[-.6,.75,.3],[-.42,1.15,.5],[.42,1.15,.5],[.6,.75,.7],[.6,0,1]],P=prof.length;
+  for(const side of[-1,1]){const pos=new Float32Array((N+1)*P*3),uv=new Float32Array((N+1)*P*2),ix=[];let acc=0;
+   for(let k=0;k<=N;k++){const i=k%N,base=hAt(i,0,clamp(side*(hw+.75),-hw-1.4,hw+1.4));
+    for(let j=0;j<P;j++){const lat=side*(hw+.75)+prof[j][0]*side,o=k*P+j;pos[o*3]=T.cx[i]+T.nx[i]*lat;pos[o*3+1]=base+prof[j][1]-.05;pos[o*3+2]=T.cz[i]+T.nz[i]*lat;uv[o*2]=prof[j][2];uv[o*2+1]=acc/8}
+    acc+=T.ds;if(k<N)for(let j=0;j<P-1;j++){const a=k*P+j,b=a+P;side>0?ix.push(a,b,a+1,a+1,b,b+1):ix.push(a,a+1,b,a+1,b+1,b)}}
+   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(pos,3));gg.setAttribute('uv',new THREE.BufferAttribute(uv,2));gg.setIndex(ix);gg.computeVertexNormals();
+   const wm=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:TEX.wallStripe,roughness:.5,metalness:.05,side:THREE.DoubleSide}));wm.castShadow=wm.receiveShadow=true;sc.add(wm)}}
  // start line + gate
  const sl=new THREE.Mesh(GEO.plane,new THREE.MeshBasicMaterial({map:TEX.checker}));sl.scale.set(W,1.4,1);sl.rotation.set(-Math.PI/2,0,0);
  const sg=new THREE.Group();sg.add(sl);sl.position.y=hAt(0,0,0)+.05;sg.position.set(T.cx[0],0,T.cz[0]);sg.rotation.y=Math.atan2(T.tx[0],T.tz[0]);sc.add(sg);
