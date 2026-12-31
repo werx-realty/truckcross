@@ -175,6 +175,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090f;touch-action
 #tracks .grid{align-content:start;grid-auto-rows:auto}
 .tcard{aspect-ratio:auto!important;height:clamp(104px,15vw,168px);flex:none}
 .tcard canvas{object-fit:cover}
+.tcard img.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .tcard .prize{transform:none!important;top:6px!important;right:8px!important;text-align:right;white-space:nowrap;font-size:clamp(12px,1.5vw,17px)!important;line-height:1.1;-webkit-text-stroke:0!important;text-shadow:0 2px 0 #000}
 .tcard .prize small{color:#8fe3ff;font-size:.85em}
 .tcard .l{-webkit-text-stroke:0!important;text-shadow:0 2px 0 #000}
@@ -1055,6 +1056,45 @@ function drawTrack(ctx,td,w,h,pad,lw){const xf=trackXf(td,w,h,pad);ctx.lineJoin=
  // jumps
  ctx.fillStyle='#ff7a2a';for(let i=0;i<td.N;i+=3)if(td.h[i]>1.2){ctx.beginPath();ctx.arc(td.cx[i]*xf.s+xf.ox,td.cz[i]*xf.s+xf.oz,lw*.22,0,7);ctx.fill()}
  const sx=td.cx[0]*xf.s+xf.ox,sy=td.cz[0]*xf.s+xf.oz;ctx.fillStyle='#111';ctx.fillRect(sx-lw*.4,sy-lw*.7,lw*.8,lw*1.4);return xf}
+const SHOTS={};let shotR=null,shotQ=[],shotBusy=false;
+function showShot(c,i){let im=c.querySelector('img.shot');if(!im){im=document.createElement('img');im.className='shot';c.insertBefore(im,c.children[1])}im.src=SHOTS[i]}
+function queueShot(i){if(!shotQ.includes(i))shotQ.push(i);if(!shotBusy){shotBusy=true;setTimeout(nextShot,60)}}
+function nextShot(){if(state==='race'||state==='countdown'){setTimeout(nextShot,1500);return}
+ const i=shotQ.shift();if(i===undefined){shotBusy=false;return}
+ try{if(!SHOTS[i])SHOTS[i]=renderTrackShot(i);const c=document.querySelectorAll('#tgrid .tcard')[i];if(c)showShot(c,i)}catch(e){console.warn('shot',e)}
+ setTimeout(nextShot,30)}
+function renderTrackShot(i){const W0=600,H0=400;
+ if(!shotR){shotR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false});shotR.setPixelRatio(1);shotR.setSize(W0,H0,false);shotR.outputEncoding=renderer.outputEncoding;shotR.toneMapping=renderer.toneMapping;shotR.toneMappingExposure=renderer.toneMappingExposure}
+ const keepT=T,sc=new THREE.Scene();T=TD[i];
+ try{buildVenue(sc);buildTrackMesh(sc);sc.fog=null;
+  const bw=T.bb.mxx-T.bb.mnx,bh=T.bb.mxz-T.bb.mnz,cx=(T.bb.mnx+T.bb.mxx)/2,cz=(T.bb.mnz+T.bb.mxz)/2,fov=38,asp=W0/H0,tilt=1.0;
+  const cam=new THREE.PerspectiveCamera(fov,asp,1,3000),tv=Math.tan(fov*Math.PI/360),th=tv*asp;
+  const d=Math.max(bw*.5/th,bh*Math.sin(tilt)*.5/tv)*1.03;
+  cam.position.set(cx,d*Math.sin(tilt),cz+d*Math.cos(tilt));cam.lookAt(cx,0,cz);
+  shotR.render(sc,cam);return shotR.domElement.toDataURL('image/jpeg',.82)}
+ finally{T=keepT;disposeScene(sc)}}
+function drawTrackCard(x,td,tr,w,h){const indoor=tr.theme==='indoor',xf=trackXf(td,w,h,8),S=xf.s,N=td.N;
+ const P=(j,lat)=>[ (td.cx[j]+td.nx[j]*lat)*S+xf.ox,(td.cz[j]+td.nz[j]*lat)*S+xf.oz];
+ const pat=x.createPattern(TEX.dirt.image,'repeat'),sc=Math.max(.12,S*7/512*2.2);pat.setTransform&&pat.setTransform(new DOMMatrix().scale(sc,sc));
+ const dirt=(col)=>{x.fillStyle=col;x.fill();x.save();x.globalCompositeOperation='multiply';x.fillStyle=pat;x.fill();x.restore()};
+ x.beginPath();x.rect(0,0,w,h);dirt(indoor?'#4a3322':'#9c7650');
+ const g0=x.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,w*.7);g0.addColorStop(0,'rgba(0,0,0,0)');g0.addColorStop(1,'rgba(0,0,0,.45)');x.fillStyle=g0;x.fillRect(0,0,w,h);
+ const poly=(lat,st=1)=>{x.beginPath();for(let i=0;i<=N;i+=st){const[px,py]=P(i%N,lat);i?x.lineTo(px,py):x.moveTo(px,py)}x.closePath()};
+ x.lineJoin=x.lineCap='round';
+ poly(0,2);x.lineWidth=(W+7)*S;x.strokeStyle='rgba(0,0,0,.35)';x.stroke();
+ poly(0,2);x.lineWidth=(W+.6)*S;x.strokeStyle=indoor?'#a5764e':'#d6aa76';x.stroke();
+ x.save();x.globalCompositeOperation='multiply';x.strokeStyle=pat;x.stroke();x.restore();
+ for(const l of[-2.4,2.4]){poly(l,2);x.lineWidth=Math.max(1,1.6*S);x.strokeStyle='rgba(60,35,18,.28)';x.stroke()}
+ for(let i=0;i<N;i++){const a=(i-1+N)%N,b=(i+1)%N,sl=(td.h[b]-td.h[a])/(2*td.ds);if(Math.abs(sl)<.08&&td.h[i]<.6)continue;
+  const[x1,y1]=P(i,-W/2),[x2,y2]=P(i,W/2),[x3,y3]=P(b,W/2),[x4,y4]=P(b,-W/2);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.lineTo(x3,y3);x.lineTo(x4,y4);x.closePath();
+  const lit=-(sl*td.tz[i])*1.1+Math.min(td.h[i],6)*.03;x.fillStyle=lit>0?`rgba(255,238,205,${Math.min(.55,lit*.9)})`:`rgba(45,25,10,${Math.min(.6,-lit*1.1)})`;x.fill()}
+ for(let i=0;i<N;i++)if(Math.abs(td.bs[i])>.05){const sd=Math.sign(td.bs[i]);const[x1,y1]=P(i,sd*W*.32),[x2,y2]=P((i+1)%N,sd*W*.32);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.lineWidth=W*.3*S;x.strokeStyle=`rgba(255,235,200,${Math.min(.25,Math.abs(td.bs[i])*.3)})`;x.lineCap='butt';x.stroke()}
+ x.lineCap='butt';const dash=Math.max(2,2*S);
+ for(const l of[-W/2-.7,W/2+.7]){poly(l,1);x.setLineDash([]);x.lineWidth=Math.max(3,1.4*S);x.strokeStyle='#14161a';x.stroke();poly(l,1);x.setLineDash([dash,dash]);x.strokeStyle='#1e6fe8';x.stroke()}
+ x.setLineDash([]);
+ {const[x1,y1]=P(0,-W/2),[x2,y2]=P(0,W/2),n=8;for(let k=0;k<n;k++)for(let r=0;r<2;r++){const f0=k/n,f1=(k+1)/n,o=r?1.2*S:0;x.fillStyle=(k+r)%2?'#fff':'#111';const ax=x1+(x2-x1)*f0,ay=y1+(y2-y1)*f0,bx=x1+(x2-x1)*f1,by=y1+(y2-y1)*f1,tx=td.tx[0]*o,ty=td.tz[0]*o;
+  x.beginPath();x.moveTo(ax+tx,ay+ty);x.lineTo(bx+tx,by+ty);x.lineTo(bx+tx+td.tx[0]*1.2*S,by+ty+td.tz[0]*1.2*S);x.lineTo(ax+tx+td.tx[0]*1.2*S,ay+ty+td.tz[0]*1.2*S);x.closePath();x.fill()}}
+ const g1=x.createLinearGradient(0,h*.55,0,h);g1.addColorStop(0,'rgba(0,0,0,0)');g1.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g1;x.fillRect(0,0,w,h)}
 let hudPos=-1;
 function updateHUD(){
  const p=race.player,st=standings(),pn=st.indexOf(p)+1;
@@ -1338,9 +1378,7 @@ const TD=TRACKS.map(buildTrackData);
 function buildTracks(){const g=$('#tgrid');g.innerHTML='';
  TRACKS.forEach((tr,i)=>{const c=document.createElement('div');c.className='tcard'+(i===settings.track?' on':'');
   c.innerHTML=`<canvas width="640" height="336"></canvas><div class="prize">PRIZE $${tr.prize}<br><small>RIVALS LV ${Math.round(trackTier(tr))}</small></div><span class="l">${tr.theme==='indoor'?'STADIUM':'DESERT'}</span><div class="lab"><span class="n">${tr.name.toUpperCase()}</span></div>`;
-  const cv=c.querySelector('canvas'),x=cv.getContext('2d');const gr=x.createLinearGradient(0,0,0,336);
-  if(tr.theme==='indoor'){gr.addColorStop(0,'#1a2233');gr.addColorStop(1,'#3a2a20')}else{gr.addColorStop(0,'#6fa3d8');gr.addColorStop(1,'#c9a57a')}
-  x.fillStyle=gr;x.fillRect(0,0,640,336);drawTrack(x,TD[i],640,336,34,16);
+  const cv=c.querySelector('canvas');if(SHOTS[i])showShot(c,i);else{drawTrackCard(cv.getContext('2d'),TD[i],tr,640,336);queueShot(i)}
   c.onclick=()=>{settings.track=i;saveSettings();buildTracks()};g.appendChild(c)});
  $('#lapV').textContent=settings.laps+' LAPS'}
 $('#bRace').onclick=()=>{buildSelect();showScreen('select')};
