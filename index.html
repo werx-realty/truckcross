@@ -408,7 +408,7 @@ const TRACKS=[
 const sensK=()=>+(settings.sens??.6);
 const HANDLING={loose:{grip:.7},normal:{grip:1},tight:{grip:1.7},rails:{grip:3}};
 const STEERSPD={slow:{turn:.8,gain:1.4,smooth:6},medium:{turn:1,gain:1.8,smooth:10},fast:{turn:1.25,gain:2.4,smooth:16}};
-const W=17.5, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
+const W=22, GRAV=44, NRACERS=10, NITRO_TIME=1.8, MAX_BOTTLES=9;
 
 /* ================= SETTINGS ================= */
 const DEF_CAMS=[{yaw:Math.PI,tilt:1.0,zoom:1},{yaw:0,tilt:.36,zoom:1},{yaw:Math.PI,tilt:.72,zoom:1}];
@@ -724,9 +724,9 @@ const PROF={
 const whoops=n=>{const a=[[0,0]];for(let q=0;q<n;q++){a.push([q*4.5+2.25,.9]);a.push([q*4.5+4.5,0])}return a};
 function profAt(p,u){for(let k=1;k<p.length;k++)if(u<=p[k][0]){const a=p[k-1],b=p[k];return a[1]+(b[1]-a[1])*(u-a[0])/(b[0]-a[0])}return 0}
 function buildTrackData(def){
- const curve=new THREE.CatmullRomCurve3(def.pts.map(p=>new THREE.Vector3(p[0],0,p[1])),true,'centripetal');
+ const TS=1.25;const curve=new THREE.CatmullRomCurve3(def.pts.map(p=>new THREE.Vector3(p[0]*TS,0,p[1]*TS)),true,'centripetal');
  const L=curve.getLength(),N=Math.round(L);let sp=curve.getSpacedPoints(N);sp.pop();
- let si=0,bd=1e9;if(def.start)sp.forEach((p,i)=>{const d=(p.x-def.start[0])**2+(p.z-def.start[1])**2;if(d<bd){bd=d;si=i}});
+ let si=0,bd=1e9;if(def.start)sp.forEach((p,i)=>{const d=(p.x-def.start[0]*TS)**2+(p.z-def.start[1]*TS)**2;if(d<bd){bd=d;si=i}});
  else{const M=sp.length,hd=sp.map((p,i)=>{const q=sp[(i+1)%M];return Math.atan2(q.x-p.x,q.z-p.z)}),kk=hd.map((h,i)=>Math.abs(wrapA(hd[(i+3)%M]-hd[(i-3+M)%M]))/6);
   let best=0,bs=0;for(let i=0;i<M;i++){let n=0;while(n<M&&kk[(i+n)%M]<.012)n++;if(n>best){best=n;bs=i}if(n>=M)break}si=(bs+Math.min(best-5,Math.max(48,Math.round(best*.6))))%M}
  sp=sp.slice(si).concat(sp.slice(0,si));
